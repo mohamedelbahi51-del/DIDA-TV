@@ -4,20 +4,41 @@ package com.didatv.app
 import android.app.Activity
 import android.os.Bundle
 import android.graphics.Color
+import android.net.Uri
 import android.view.Gravity
-import android.view.View
 import android.webkit.WebChromeClient
+import android.webkit.WebResourceRequest
+import android.webkit.WebResourceResponse
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.widget.Button
 import android.widget.LinearLayout
 import android.widget.TextView
+import android.widget.Toast
+import java.io.ByteArrayInputStream
 
 class MainActivity : Activity() {
 
     private lateinit var webView: WebView
 
     private val movieUrl = "https://a.qfilm.tv/"
+
+    private fun isBlockedUrl(url: String?): Boolean {
+        if (url.isNullOrBlank()) return false
+
+        val host = Uri.parse(url).host?.lowercase() ?: return false
+
+        return host == "luugy.com" ||
+                host.endsWith(".luugy.com")
+    }
+
+    private fun showBlockedMessage() {
+        Toast.makeText(
+            this,
+            "تم حظر الرابط الإعلاني",
+            Toast.LENGTH_SHORT
+        ).show()
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -78,8 +99,57 @@ class MainActivity : Activity() {
             settings.loadWithOverviewMode = true
             settings.javaScriptCanOpenWindowsAutomatically = true
 
-            webViewClient = WebViewClient()
             webChromeClient = WebChromeClient()
+
+            webViewClient = object : WebViewClient() {
+
+                override fun shouldOverrideUrlLoading(
+                    view: WebView?,
+                    request: WebResourceRequest?
+                ): Boolean {
+                    val url = request?.url?.toString()
+
+                    if (isBlockedUrl(url)) {
+                        showBlockedMessage()
+                        return true
+                    }
+
+                    return false
+                }
+
+                @Suppress("DEPRECATION")
+                override fun shouldOverrideUrlLoading(
+                    view: WebView?,
+                    url: String?
+                ): Boolean {
+                    if (isBlockedUrl(url)) {
+                        showBlockedMessage()
+                        return true
+                    }
+
+                    return false
+                }
+
+                override fun shouldInterceptRequest(
+                    view: WebView?,
+                    request: WebResourceRequest?
+                ): WebResourceResponse? {
+                    val url = request?.url?.toString()
+
+                    if (isBlockedUrl(url)) {
+                        return WebResourceResponse(
+                            "text/plain",
+                            "UTF-8",
+                            403,
+                            "Blocked",
+                            emptyMap(),
+                            ByteArrayInputStream(ByteArray(0))
+                        )
+                    }
+
+                    return super.shouldInterceptRequest(view, request)
+                }
+            }
         }
 
         root.addView(
@@ -120,6 +190,7 @@ class MainActivity : Activity() {
         if (::webView.isInitialized) {
             webView.destroy()
         }
+
         super.onDestroy()
     }
 
