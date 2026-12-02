@@ -175,6 +175,76 @@ class MainActivity : Activity() {
 
             webViewClient = object : WebViewClient() {
 
+                override fun onPageFinished(view: WebView?, url: String?) {
+                    super.onPageFinished(view, url)
+
+                    val isMoviesPage =
+                        url?.contains("qfilm", ignoreCase = true) == true
+
+                    val replacement = if (isMoviesPage) {
+                        "Dida Movies"
+                    } else {
+                        "Dida Shows"
+                    }
+
+                    val pattern = if (isMoviesPage) {
+                        "Q\\s*فيلم|Q\\s*Film"
+                    } else {
+                        "موقع\\s*لاروزا|لاروزا|Laroza"
+                    }
+
+                    // تأمين الشرطة العكسية داخل JavaScript
+                    val safePattern = pattern.replace("\\", "\\\\")
+
+                    val script = """
+                        (function() {
+                            const pattern = new RegExp('$safePattern', 'gi');
+                            const replacement = '$replacement';
+
+                            function replaceBranding() {
+                                if (!document.body) return;
+
+                                const walker = document.createTreeWalker(
+                                    document.body,
+                                    NodeFilter.SHOW_TEXT
+                                );
+
+                                let node;
+
+                                while ((node = walker.nextNode())) {
+                                    if (node.nodeValue) {
+                                        pattern.lastIndex = 0;
+                                        node.nodeValue =
+                                            node.nodeValue.replace(pattern, replacement);
+                                    }
+                                }
+
+                                pattern.lastIndex = 0;
+                                document.title =
+                                    document.title.replace(pattern, replacement);
+                            }
+
+                            replaceBranding();
+
+                            if (!window.didaBrandingObserver) {
+                                window.didaBrandingObserver =
+                                    new MutationObserver(replaceBranding);
+
+                                window.didaBrandingObserver.observe(
+                                    document.documentElement,
+                                    {
+                                        childList: true,
+                                        subtree: true,
+                                        characterData: true
+                                    }
+                                );
+                            }
+                        })();
+                    """.trimIndent()
+
+                    view?.evaluateJavascript(script, null)
+                }
+
                 override fun shouldOverrideUrlLoading(
                     view: WebView?,
                     request: WebResourceRequest?
@@ -316,7 +386,9 @@ class MainActivity : Activity() {
 
         if (vpnConnected) {
             disconnectVpn()
-        } else if (vpnConfigFile.exists() && vpnConfigFile.length() > 0L) {
+        } else if (vpnConfigFile.exists() &&
+            vpnConfigFile.length() > 0L
+        ) {
             requestVpnPermissionAndConnect()
         } else {
             chooseWireGuardConfig()
@@ -366,7 +438,6 @@ class MainActivity : Activity() {
 
         Thread {
             try {
-                // Config.parse يقبل InputStream مباشرة
                 val config = vpnConfigFile.inputStream().use { input ->
                     Config.parse(input)
                 }
@@ -473,7 +544,6 @@ class MainActivity : Activity() {
                     ?.use { it.readBytes() }
                     ?: throw IllegalStateException("تعذر قراءة الملف")
 
-                // التحقق من ملف WireGuard قبل حفظه
                 Config.parse(ByteArrayInputStream(bytes))
 
                 vpnConfigFile.writeBytes(bytes)
