@@ -2,6 +2,7 @@
 package com.didatv.app
 
 import android.app.Activity
+import android.app.AlertDialog
 import android.content.Intent
 import android.graphics.Color
 import android.graphics.Typeface
@@ -33,7 +34,18 @@ class MainActivity : Activity() {
 
     private val moviesUrl = "https://a.qfilm.tv/"
     private val showsUrl = "https://laroza1.homes/home.24"
-    private val liveUrl = "https://kurdsport.online/"
+
+    // Dida Live 1
+    private val liveOneUrl = "https://xcinematv.com/"
+
+    // Dida Live 2 - Xendan Sport
+    private val liveTwoOriginalUrl =
+        "https://www.xendan.org/Sport/babetakan?babet=26&title=%DB%8C%D8%A7%D8%B1%DB%8C%20%DA%95%D8%A7%D8%B3%D8%AA%DB%95%D9%88%D8%AE%DB%86"
+
+    // محاولة ترجمة صفحة Xendan إلى العربية
+    private val liveTwoArabicUrl =
+        "https://translate.google.com/translate?sl=auto&tl=ar&u=" +
+                Uri.encode(liveTwoOriginalUrl)
 
     private val vpnConfigFile: java.io.File
         get() = java.io.File(filesDir, "dida_wireguard.conf")
@@ -94,6 +106,25 @@ class MainActivity : Activity() {
         homeScreen.visibility = View.VISIBLE
     }
 
+    // قائمة اختيار قسمي Dida Live
+    private fun showLiveChoices() {
+        val choices = arrayOf(
+            "Dida Live 1 — XCinema TV",
+            "Dida Live 2 — Xendan Sport (بالعربي)"
+        )
+
+        AlertDialog.Builder(this)
+            .setTitle("Dida Live")
+            .setItems(choices) { _, selected ->
+                when (selected) {
+                    0 -> openSection(liveOneUrl)
+                    1 -> openSection(liveTwoArabicUrl)
+                }
+            }
+            .setNegativeButton("إلغاء", null)
+            .show()
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
@@ -122,7 +153,7 @@ class MainActivity : Activity() {
         val moviesButton = createTouchArea("Dida Movies")
         val showsButton = createTouchArea("Dida Shows")
 
-        // زر Dida Live ظاهر فعليًا
+        // زر Dida Live
         val liveButton = TextView(this).apply {
             text = "Dida Live"
             textSize = 18f
@@ -146,7 +177,7 @@ class MainActivity : Activity() {
         homeScreen.addView(showsButton)
         homeScreen.addView(liveButton)
 
-        // زر VPN دائري صغير على اليسار وفي منتصف الشاشة
+        // زر VPN
         vpnButton = TextView(this).apply {
             text = "VPN"
             textSize = 12f
@@ -197,7 +228,6 @@ class MainActivity : Activity() {
 
             webViewClient = object : WebViewClient() {
 
-                // إيقاف مراقبة وتغيير نصوص صفحات المواقع لتقليل التعليق
                 override fun onPageFinished(
                     view: WebView?,
                     url: String?
@@ -298,7 +328,7 @@ class MainActivity : Activity() {
                         topMargin = (imageHeight * 0.183f).toInt()
                     }
 
-                // Dida Live أسفل الزرين
+                // زر Dida Live أسفل الزرين
                 liveButton.layoutParams =
                     FrameLayout.LayoutParams(
                         buttonWidth,
@@ -319,7 +349,7 @@ class MainActivity : Activity() {
         }
 
         liveButton.setOnClickListener {
-            openSection(liveUrl)
+            showLiveChoices()
         }
 
         moviesButton.nextFocusRightId = showsButton.id
