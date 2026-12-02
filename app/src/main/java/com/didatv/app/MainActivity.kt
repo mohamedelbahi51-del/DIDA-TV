@@ -2,9 +2,14 @@
 package com.didatv.app
 
 import android.app.Activity
-import android.os.Bundle
+import android.content.Intent
 import android.graphics.Color
+import android.graphics.Typeface
+import android.graphics.drawable.GradientDrawable
 import android.net.Uri
+import android.net.VpnService
+import android.os.Bundle
+import android.view.Gravity
 import android.view.View
 import android.webkit.WebChromeClient
 import android.webkit.WebResourceRequest
@@ -13,16 +18,47 @@ import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.widget.FrameLayout
 import android.widget.ImageView
+import android.widget.TextView
 import android.widget.Toast
+import com.wireguard.android.backend.GoBackend
+import com.wireguard.android.backend.Tunnel
+import com.wireguard.config.Config
 import java.io.ByteArrayInputStream
+import java.io.InputStreamReader
 
 class MainActivity : Activity() {
 
     private lateinit var webView: WebView
     private lateinit var homeScreen: FrameLayout
+    private lateinit var vpnButton: TextView
 
     private val moviesUrl = "https://a.qfilm.tv/"
     private val showsUrl = "https://laroza1.homes/home.24"
+
+    private val vpnConfigFile: java.io.File
+        get() = java.io.File(filesDir, "dida_wireguard.conf")
+
+    private var wireGuardBackend: GoBackend? = null
+    @Volatile private var vpnConnected = false
+    @Volatile private var vpnBusy = false
+
+    private val configPickerRequest = 7101
+    private val vpnPermissionRequest = 7102
+
+    private val wireGuardTunnel = object : Tunnel {
+        override fun getName(): String = "dida-vpn"
+
+        override fun onStateChange(newState: Tunnel.State) {
+            runOnUiThread {
+                vpnConnected = newState == Tunnel.State.UP
+                vpnBusy = false
+                updateVpnButton()
+            }
+        }
+    }
+
+    private fun dp(value: Int): Int =
+        (value * resources.displayMetrics.density).toInt()
 
     private fun isBlockedUrl(url: String?): Boolean {
         if (url.isNullOrBlank()) return false
@@ -78,12 +114,47 @@ class MainActivity : Activity() {
             )
         )
 
-        // مناطق الضغط الشفافة فوق الزرين الموجودين في الصورة
         val moviesButton = createTouchArea("Dida Movies")
         val showsButton = createTouchArea("Dida Shows")
 
         homeScreen.addView(moviesButton)
         homeScreen.addView(showsButton)
+
+        // زر VPN دائري صغير على اليسار وفي منتصف الشاشة
+        vpnButton = TextView(this).apply {
+            text = "VPN"
+            textSize = 12f
+            setTextColor(Color.WHITE)
+            typeface = Typeface.DEFAULT_BOLD
+            gravity = Gravity.CENTER
+            isFocusable = true
+            isClickable = true
+            contentDescription = "VPN connection"
+            background = GradientDrawable().apply {
+                shape = GradientDrawable.OVAL
+                setColor(Color.rgb(25, 35, 65))
+                setStroke(dp(2), Color.rgb(0, 212, 160))
+            }
+        }
+
+        homeScreen.addView(
+            vpnButton,
+            FrameLayout.LayoutParams(dp(48), dp(48)).apply {
+                gravity = Gravity.START or Gravity.CENTER_VERTICAL
+                leftMargin = dp(8)
+            }
+        )
+
+        vpnButton.setOnClickListener {
+            toggleVpn()
+        }
+
+        vpnButton.setOnLongClickListener {
+            chooseWireGuardConfig()
+            true
+        }
+
+        updateVpnButton()
 
         webView = WebView(this).apply {
             visibility = View.GONE
@@ -166,7 +237,6 @@ class MainActivity : Activity() {
 
         setContentView(root)
 
-        // ضبط مناطق الضغط حسب أبعاد الصورة الفعلية
         homeScreen.post {
             val imageWidth = homeScreen.width
             val imageHeight = homeScreen.height
@@ -204,9 +274,225 @@ class MainActivity : Activity() {
             openSection(showsUrl)
         }
 
-        // ترتيب التنقل بالريموت بين الزرين
         moviesButton.nextFocusRightId = showsButton.id
         showsButton.nextFocusLeftId = moviesButton.id
+    }
+
+    private fun updateVpnButton() {
+        if (!::vpnButton.isInitialized) return
+
+        vpnButton.text = when {
+            vpnBusy -> "..."
+            vpnConnected -> "ON"
+            else -> "VPN"
+        }
+
+        val fillColor = if (vpnConnected) {
+            Color.rgb(0, 125, 90)
+        } else {
+            Color.rgb(25, 35, 65)
+        }
+
+        vpnButton.background = GradientDrawable().apply {
+            shape = GradientDrawable.OVAL
+            setColor(fillColor)
+            setStroke(
+                dp(2),
+                if (vpnConnected) Color.rgb(0, 255, 170)
+                else Color.rgb(0, 212, 160)
+            )
+        }
+    }
+
+    private fun toggleVpn() {
+        if (vpnBusy) return
+
+        if (vpnConnected) {
+            disconnectVpn()
+        } else if (vpnConfigFile.exists() && vpnConfigFile.length() > 0L) {
+            requestVpnPermissionAndConnect()
+        } else {
+            chooseWireGuardConfig()
+        }
+    }
+
+    private fun chooseWireGuardConfig() {
+        val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+            addCategory(Intent.CATEGORY_OPENABLE)
+            type = "*/*"
+        }
+
+        try {
+            startActivityForResult(intent, configPickerRequest)
+        } catch (_: Exception) {
+            Toast.makeText(
+                this,
+                "تعذر فتح اختيار الملفات",
+                Toast.LENGTH_LONG
+            ).show()
+        }
+    }
+
+    private fun requestVpnPermissionAndConnect() {
+        val prepareIntent = VpnService.prepare(this)
+
+        if (prepareIntent != null) {
+            startActivityForResult(prepareIntent, vpnPermissionRequest)
+        } else {
+            connectVpn()
+        }
+    }
+
+    private fun connectVpn() {
+        if (vpnBusy) return
+
+        if (!vpnConfigFile.exists()) {
+            chooseWireGuardConfig()
+            return
+        }
+
+        vpnBusy = true
+        updateVpnButton()
+
+        Thread {
+            try {
+                val config = vpnConfigFile.inputStream().use { input ->
+                    Config.parse(
+                        InputStreamReader(input, Charsets.UTF_8)
+                    )
+                }
+
+                val backend = wireGuardBackend
+                    ?: GoBackend(applicationContext).also {
+                        wireGuardBackend = it
+                    }
+
+                backend.setState(
+                    wireGuardTunnel,
+                    Tunnel.State.UP,
+                    config
+                )
+
+                runOnUiThread {
+                    vpnConnected = true
+                    vpnBusy = false
+                    updateVpnButton()
+                    Toast.makeText(
+                        this,
+                        "تم تشغيل VPN",
+                        Toast.LENGTH_SHORT
+                    ).show()
+                }
+            } catch (e: Exception) {
+                runOnUiThread {
+                    vpnConnected = false
+                    vpnBusy = false
+                    updateVpnButton()
+                    Toast.makeText(
+                        this,
+                        "فشل تشغيل VPN: ${e.message ?: "تحقق من ملف الإعداد"}",
+                        Toast.LENGTH_LONG
+                    ).show()
+                }
+            }
+        }.start()
+    }
+
+    private fun disconnectVpn() {
+        if (vpnBusy) return
+
+        vpnBusy = true
+        updateVpnButton()
+
+        Thread {
+            try {
+                val backend = wireGuardBackend
+                    ?: GoBackend(applicationContext).also {
+                        wireGuardBackend = it
+                    }
+
+                backend.setState(
+                    wireGuardTunnel,
+                    Tunnel.State.DOWN,
+                    null
+                )
+
+                runOnUiThread {
+                    vpnConnected = false
+                    vpnBusy = false
+                    updateVpnButton()
+                    Toast.makeText(
+                        this,
+                        "تم فصل VPN",
+                        Toast.LENGTH_SHORT
+                    ).show()
+                }
+            } catch (e: Exception) {
+                runOnUiThread {
+                    vpnBusy = false
+                    updateVpnButton()
+                    Toast.makeText(
+                        this,
+                        "تعذر فصل VPN: ${e.message ?: "حاول مرة أخرى"}",
+                        Toast.LENGTH_LONG
+                    ).show()
+                }
+            }
+        }.start()
+    }
+
+    @Deprecated("Deprecated in Android API")
+    override fun onActivityResult(
+        requestCode: Int,
+        resultCode: Int,
+        data: Intent?
+    ) {
+        super.onActivityResult(requestCode, resultCode, data)
+
+        if (requestCode == configPickerRequest) {
+            if (resultCode != RESULT_OK) return
+
+            val selectedUri = data?.data ?: return
+
+            try {
+                val bytes = contentResolver.openInputStream(selectedUri)?.use {
+                    it.readBytes()
+                } ?: throw IllegalStateException("تعذر قراءة الملف")
+
+                Config.parse(
+                    InputStreamReader(
+                        ByteArrayInputStream(bytes),
+                        Charsets.UTF_8
+                    )
+                )
+
+                vpnConfigFile.writeBytes(bytes)
+
+                Toast.makeText(
+                    this,
+                    "تم حفظ ملف VPN داخل التطبيق",
+                    Toast.LENGTH_SHORT
+                ).show()
+
+                requestVpnPermissionAndConnect()
+            } catch (e: Exception) {
+                Toast.makeText(
+                    this,
+                    "ملف WireGuard غير صالح أو تعذرت قراءته: ${e.message ?: ""}",
+                    Toast.LENGTH_LONG
+                ).show()
+            }
+        } else if (requestCode == vpnPermissionRequest) {
+            if (resultCode == RESULT_OK) {
+                connectVpn()
+            } else {
+                Toast.makeText(
+                    this,
+                    "لازم توافق على طلب اتصال VPN لتشغيله",
+                    Toast.LENGTH_LONG
+                ).show()
+            }
+        }
     }
 
     private fun createTouchArea(description: String): View {
