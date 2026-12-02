@@ -33,6 +33,7 @@ class MainActivity : Activity() {
 
     private val moviesUrl = "https://a.qfilm.tv/"
     private val showsUrl = "https://laroza1.homes/home.24"
+    private val liveUrl = "https://kurdsport.online/"
 
     private val vpnConfigFile: java.io.File
         get() = java.io.File(filesDir, "dida_wireguard.conf")
@@ -71,6 +72,15 @@ class MainActivity : Activity() {
 
         return host == "luugy.com" ||
                 host.endsWith(".luugy.com")
+    }
+
+    private fun isKurdSportUrl(url: String?): Boolean {
+        if (url.isNullOrBlank()) return false
+
+        val host = Uri.parse(url).host?.lowercase() ?: return false
+
+        return host == "kurdsport.online" ||
+                host.endsWith(".kurdsport.online")
     }
 
     private fun showBlockedMessage() {
@@ -120,9 +130,11 @@ class MainActivity : Activity() {
 
         val moviesButton = createTouchArea("Dida Movies")
         val showsButton = createTouchArea("Dida Shows")
+        val liveButton = createTouchArea("Dida Live")
 
         homeScreen.addView(moviesButton)
         homeScreen.addView(showsButton)
+        homeScreen.addView(liveButton)
 
         // زر VPN دائري صغير على اليسار وفي منتصف الشاشة
         vpnButton = TextView(this).apply {
@@ -178,6 +190,11 @@ class MainActivity : Activity() {
                 override fun onPageFinished(view: WebView?, url: String?) {
                     super.onPageFinished(view, url)
 
+                    // لا نغيّر أسماء أو نصوص موقع Kurd Sport
+                    if (isKurdSportUrl(url)) {
+                        return
+                    }
+
                     val isMoviesPage =
                         url?.contains("qfilm", ignoreCase = true) == true
 
@@ -193,7 +210,6 @@ class MainActivity : Activity() {
                         "موقع\\s*لاروزا|لاروزا|Laroza"
                     }
 
-                    // تأمين الشرطة العكسية داخل JavaScript
                     val safePattern = pattern.replace("\\", "\\\\")
 
                     val script = """
@@ -337,6 +353,16 @@ class MainActivity : Activity() {
                         leftMargin = (imageWidth * 0.513f).toInt()
                         topMargin = (imageHeight * 0.183f).toInt()
                     }
+
+                // زر Dida Live في المنتصف أسفل الزرين
+                liveButton.layoutParams =
+                    FrameLayout.LayoutParams(
+                        buttonWidth,
+                        buttonHeight
+                    ).apply {
+                        leftMargin = (imageWidth * 0.272f).toInt()
+                        topMargin = (imageHeight * 0.292f).toInt()
+                    }
             }
         }
 
@@ -346,6 +372,10 @@ class MainActivity : Activity() {
 
         showsButton.setOnClickListener {
             openSection(showsUrl)
+        }
+
+        liveButton.setOnClickListener {
+            openSection(liveUrl)
         }
 
         moviesButton.nextFocusRightId = showsButton.id
