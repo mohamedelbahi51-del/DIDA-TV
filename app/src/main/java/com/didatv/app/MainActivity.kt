@@ -6,20 +6,23 @@ import android.os.Bundle
 import android.graphics.Color
 import android.net.Uri
 import android.view.Gravity
+import android.view.View
 import android.webkit.WebChromeClient
 import android.webkit.WebResourceRequest
 import android.webkit.WebResourceResponse
 import android.webkit.WebView
 import android.webkit.WebViewClient
-import android.widget.Button
+import android.widget.FrameLayout
+import android.widget.ImageView
 import android.widget.LinearLayout
-import android.widget.TextView
+import android.widget.Button
 import android.widget.Toast
 import java.io.ByteArrayInputStream
 
 class MainActivity : Activity() {
 
     private lateinit var webView: WebView
+    private lateinit var homeScreen: FrameLayout
 
     private val moviesUrl = "https://a.qfilm.tv/"
     private val showsUrl = "https://laroza1.homes/home.24"
@@ -41,75 +44,92 @@ class MainActivity : Activity() {
         ).show()
     }
 
+    private fun openSection(url: String) {
+        homeScreen.visibility = View.GONE
+        webView.visibility = View.VISIBLE
+        webView.loadUrl(url)
+    }
+
+    private fun showHome() {
+        webView.stopLoading()
+        webView.visibility = View.GONE
+        homeScreen.visibility = View.VISIBLE
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
         window.statusBarColor = Color.rgb(12, 15, 35)
         window.navigationBarColor = Color.rgb(12, 15, 35)
 
-        val root = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
+        val root = FrameLayout(this).apply {
             setBackgroundColor(Color.rgb(12, 15, 35))
         }
 
-        val header = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            gravity = Gravity.CENTER
-            setPadding(dp(16), dp(12), dp(16), dp(12))
-            setBackgroundColor(Color.rgb(18, 22, 48))
+        homeScreen = FrameLayout(this)
+
+        val homeImage = ImageView(this).apply {
+            setImageResource(R.drawable.dida_home)
+            scaleType = ImageView.ScaleType.FIT_XY
+            layoutParams = FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT,
+                FrameLayout.LayoutParams.MATCH_PARENT
+            )
         }
 
-        val title = TextView(this).apply {
-            text = "DIDA TV"
-            textSize = 26f
-            setTextColor(Color.WHITE)
+        homeScreen.addView(homeImage)
+
+        val touchButtons = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER
-            setTypeface(null, android.graphics.Typeface.BOLD)
+            setBackgroundColor(Color.TRANSPARENT)
         }
 
         val moviesButton = Button(this).apply {
-            text = "Dida Movies"
-            textSize = 16f
-            setTextColor(Color.WHITE)
-            setBackgroundColor(Color.rgb(190, 35, 65))
+            text = ""
+            setBackgroundColor(Color.TRANSPARENT)
+            minHeight = 0
+            minimumHeight = 0
+            minWidth = 0
+            minimumWidth = 0
+            stateListAnimator = null
         }
 
         val showsButton = Button(this).apply {
-            text = "Dida Shows"
-            textSize = 16f
-            setTextColor(Color.WHITE)
-            setBackgroundColor(Color.rgb(30, 107, 255))
+            text = ""
+            setBackgroundColor(Color.TRANSPARENT)
+            minHeight = 0
+            minimumHeight = 0
+            minWidth = 0
+            minimumWidth = 0
+            stateListAnimator = null
         }
 
-        header.addView(
-            title,
-            LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT,
-                LinearLayout.LayoutParams.WRAP_CONTENT
-            )
-        )
-
-        header.addView(
+        touchButtons.addView(
             moviesButton,
-            LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT,
-                dp(48)
-            ).apply {
-                topMargin = dp(8)
-            }
+            LinearLayout.LayoutParams(0, dp(64), 1f)
         )
 
-        header.addView(
+        touchButtons.addView(
             showsButton,
-            LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT,
-                dp(48)
-            ).apply {
-                topMargin = dp(6)
-            }
+            LinearLayout.LayoutParams(0, dp(64), 1f)
         )
+
+        val touchParams = FrameLayout.LayoutParams(
+            FrameLayout.LayoutParams.MATCH_PARENT,
+            dp(64),
+            Gravity.BOTTOM
+        ).apply {
+            leftMargin = dp(24)
+            rightMargin = dp(24)
+            bottomMargin = (resources.displayMetrics.heightPixels * 0.23f).toInt()
+        }
+
+        homeScreen.addView(touchButtons, touchParams)
 
         webView = WebView(this).apply {
+            visibility = View.GONE
+
             settings.javaScriptEnabled = true
             settings.domStorageEnabled = true
             settings.loadsImagesAutomatically = true
@@ -171,38 +191,40 @@ class MainActivity : Activity() {
         }
 
         root.addView(
-            header,
-            LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT,
-                LinearLayout.LayoutParams.WRAP_CONTENT
+            homeScreen,
+            FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT,
+                FrameLayout.LayoutParams.MATCH_PARENT
             )
         )
 
         root.addView(
             webView,
-            LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT,
-                0,
-                1f
+            FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT,
+                FrameLayout.LayoutParams.MATCH_PARENT
             )
         )
 
         setContentView(root)
 
         moviesButton.setOnClickListener {
-            webView.loadUrl(moviesUrl)
+            openSection(moviesUrl)
         }
 
         showsButton.setOnClickListener {
-            webView.loadUrl(showsUrl)
+            openSection(showsUrl)
         }
-
-        webView.loadUrl(moviesUrl)
     }
 
+    @Suppress("DEPRECATION")
     override fun onBackPressed() {
-        if (::webView.isInitialized && webView.canGoBack()) {
-            webView.goBack()
+        if (::webView.isInitialized && webView.visibility == View.VISIBLE) {
+            if (webView.canGoBack()) {
+                webView.goBack()
+            } else {
+                showHome()
+            }
         } else {
             super.onBackPressed()
         }
