@@ -24,7 +24,6 @@ import com.wireguard.android.backend.GoBackend
 import com.wireguard.android.backend.Tunnel
 import com.wireguard.config.Config
 import java.io.ByteArrayInputStream
-import java.io.InputStreamReader
 
 class MainActivity : Activity() {
 
@@ -39,8 +38,12 @@ class MainActivity : Activity() {
         get() = java.io.File(filesDir, "dida_wireguard.conf")
 
     private var wireGuardBackend: GoBackend? = null
-    @Volatile private var vpnConnected = false
-    @Volatile private var vpnBusy = false
+
+    @Volatile
+    private var vpnConnected = false
+
+    @Volatile
+    private var vpnBusy = false
 
     private val configPickerRequest = 7101
     private val vpnPermissionRequest = 7102
@@ -57,8 +60,9 @@ class MainActivity : Activity() {
         }
     }
 
-    private fun dp(value: Int): Int =
-        (value * resources.displayMetrics.density).toInt()
+    private fun dp(value: Int): Int {
+        return (value * resources.displayMetrics.density).toInt()
+    }
 
     private fun isBlockedUrl(url: String?): Boolean {
         if (url.isNullOrBlank()) return false
@@ -130,6 +134,7 @@ class MainActivity : Activity() {
             isFocusable = true
             isClickable = true
             contentDescription = "VPN connection"
+
             background = GradientDrawable().apply {
                 shape = GradientDrawable.OVAL
                 setColor(Color.rgb(25, 35, 65))
@@ -242,7 +247,6 @@ class MainActivity : Activity() {
             val imageHeight = homeScreen.height
 
             if (imageWidth > 0 && imageHeight > 0) {
-
                 val buttonWidth = (imageWidth * 0.456f).toInt()
                 val buttonHeight = (imageHeight * 0.092f).toInt()
 
@@ -298,8 +302,11 @@ class MainActivity : Activity() {
             setColor(fillColor)
             setStroke(
                 dp(2),
-                if (vpnConnected) Color.rgb(0, 255, 170)
-                else Color.rgb(0, 212, 160)
+                if (vpnConnected) {
+                    Color.rgb(0, 255, 170)
+                } else {
+                    Color.rgb(0, 212, 160)
+                }
             )
         }
     }
@@ -337,7 +344,10 @@ class MainActivity : Activity() {
         val prepareIntent = VpnService.prepare(this)
 
         if (prepareIntent != null) {
-            startActivityForResult(prepareIntent, vpnPermissionRequest)
+            startActivityForResult(
+                prepareIntent,
+                vpnPermissionRequest
+            )
         } else {
             connectVpn()
         }
@@ -356,10 +366,9 @@ class MainActivity : Activity() {
 
         Thread {
             try {
+                // Config.parse يقبل InputStream مباشرة
                 val config = vpnConfigFile.inputStream().use { input ->
-                    Config.parse(
-                        InputStreamReader(input, Charsets.UTF_8)
-                    )
+                    Config.parse(input)
                 }
 
                 val backend = wireGuardBackend
@@ -377,6 +386,7 @@ class MainActivity : Activity() {
                     vpnConnected = true
                     vpnBusy = false
                     updateVpnButton()
+
                     Toast.makeText(
                         this,
                         "تم تشغيل VPN",
@@ -388,6 +398,7 @@ class MainActivity : Activity() {
                     vpnConnected = false
                     vpnBusy = false
                     updateVpnButton()
+
                     Toast.makeText(
                         this,
                         "فشل تشغيل VPN: ${e.message ?: "تحقق من ملف الإعداد"}",
@@ -421,6 +432,7 @@ class MainActivity : Activity() {
                     vpnConnected = false
                     vpnBusy = false
                     updateVpnButton()
+
                     Toast.makeText(
                         this,
                         "تم فصل VPN",
@@ -431,6 +443,7 @@ class MainActivity : Activity() {
                 runOnUiThread {
                     vpnBusy = false
                     updateVpnButton()
+
                     Toast.makeText(
                         this,
                         "تعذر فصل VPN: ${e.message ?: "حاول مرة أخرى"}",
@@ -455,16 +468,13 @@ class MainActivity : Activity() {
             val selectedUri = data?.data ?: return
 
             try {
-                val bytes = contentResolver.openInputStream(selectedUri)?.use {
-                    it.readBytes()
-                } ?: throw IllegalStateException("تعذر قراءة الملف")
+                val bytes = contentResolver
+                    .openInputStream(selectedUri)
+                    ?.use { it.readBytes() }
+                    ?: throw IllegalStateException("تعذر قراءة الملف")
 
-                Config.parse(
-                    InputStreamReader(
-                        ByteArrayInputStream(bytes),
-                        Charsets.UTF_8
-                    )
-                )
+                // التحقق من ملف WireGuard قبل حفظه
+                Config.parse(ByteArrayInputStream(bytes))
 
                 vpnConfigFile.writeBytes(bytes)
 
@@ -475,6 +485,7 @@ class MainActivity : Activity() {
                 ).show()
 
                 requestVpnPermissionAndConnect()
+
             } catch (e: Exception) {
                 Toast.makeText(
                     this,
@@ -482,6 +493,7 @@ class MainActivity : Activity() {
                     Toast.LENGTH_LONG
                 ).show()
             }
+
         } else if (requestCode == vpnPermissionRequest) {
             if (resultCode == RESULT_OK) {
                 connectVpn()
