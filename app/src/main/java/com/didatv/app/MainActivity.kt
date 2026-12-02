@@ -21,7 +21,8 @@ class MainActivity : Activity() {
 
     private lateinit var webView: WebView
 
-    private val movieUrl = "https://a.qfilm.tv/"
+    private val moviesUrl = "https://a.qfilm.tv/"
+    private val showsUrl = "https://laroza1.homes/home.24"
 
     private fun isBlockedUrl(url: String?): Boolean {
         if (url.isNullOrBlank()) return false
@@ -73,6 +74,13 @@ class MainActivity : Activity() {
             setBackgroundColor(Color.rgb(190, 35, 65))
         }
 
+        val showsButton = Button(this).apply {
+            text = "Dida Shows"
+            textSize = 16f
+            setTextColor(Color.WHITE)
+            setBackgroundColor(Color.rgb(30, 107, 255))
+        }
+
         header.addView(
             title,
             LinearLayout.LayoutParams(
@@ -88,6 +96,16 @@ class MainActivity : Activity() {
                 dp(48)
             ).apply {
                 topMargin = dp(8)
+            }
+        )
+
+        header.addView(
+            showsButton,
+            LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                dp(48)
+            ).apply {
+                topMargin = dp(6)
             }
         )
 
@@ -172,10 +190,14 @@ class MainActivity : Activity() {
         setContentView(root)
 
         moviesButton.setOnClickListener {
-            webView.loadUrl(movieUrl)
+            webView.loadUrl(moviesUrl)
         }
 
-        webView.loadUrl(movieUrl)
+        showsButton.setOnClickListener {
+            webView.loadUrl(showsUrl)
+        }
+
+        webView.loadUrl(moviesUrl)
     }
 
     override fun onBackPressed() {
