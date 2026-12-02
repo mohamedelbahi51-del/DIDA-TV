@@ -5,7 +5,6 @@ import android.app.Activity
 import android.os.Bundle
 import android.graphics.Color
 import android.net.Uri
-import android.view.Gravity
 import android.view.View
 import android.webkit.WebChromeClient
 import android.webkit.WebResourceRequest
@@ -14,8 +13,6 @@ import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.widget.FrameLayout
 import android.widget.ImageView
-import android.widget.LinearLayout
-import android.widget.Button
 import android.widget.Toast
 import java.io.ByteArrayInputStream
 
@@ -71,61 +68,22 @@ class MainActivity : Activity() {
         val homeImage = ImageView(this).apply {
             setImageResource(R.drawable.dida_home)
             scaleType = ImageView.ScaleType.FIT_XY
-            layoutParams = FrameLayout.LayoutParams(
+        }
+
+        homeScreen.addView(
+            homeImage,
+            FrameLayout.LayoutParams(
                 FrameLayout.LayoutParams.MATCH_PARENT,
                 FrameLayout.LayoutParams.MATCH_PARENT
             )
-        }
-
-        homeScreen.addView(homeImage)
-
-        val touchButtons = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER
-            setBackgroundColor(Color.TRANSPARENT)
-        }
-
-        val moviesButton = Button(this).apply {
-            text = ""
-            setBackgroundColor(Color.TRANSPARENT)
-            minHeight = 0
-            minimumHeight = 0
-            minWidth = 0
-            minimumWidth = 0
-            stateListAnimator = null
-        }
-
-        val showsButton = Button(this).apply {
-            text = ""
-            setBackgroundColor(Color.TRANSPARENT)
-            minHeight = 0
-            minimumHeight = 0
-            minWidth = 0
-            minimumWidth = 0
-            stateListAnimator = null
-        }
-
-        touchButtons.addView(
-            moviesButton,
-            LinearLayout.LayoutParams(0, dp(64), 1f)
         )
 
-        touchButtons.addView(
-            showsButton,
-            LinearLayout.LayoutParams(0, dp(64), 1f)
-        )
+        // مناطق الضغط الشفافة فوق الزرين الموجودين في الصورة
+        val moviesButton = createTouchArea("Dida Movies")
+        val showsButton = createTouchArea("Dida Shows")
 
-        val touchParams = FrameLayout.LayoutParams(
-            FrameLayout.LayoutParams.MATCH_PARENT,
-            dp(64),
-            Gravity.BOTTOM
-        ).apply {
-            leftMargin = dp(24)
-            rightMargin = dp(24)
-            bottomMargin = (resources.displayMetrics.heightPixels * 0.23f).toInt()
-        }
-
-        homeScreen.addView(touchButtons, touchParams)
+        homeScreen.addView(moviesButton)
+        homeScreen.addView(showsButton)
 
         webView = WebView(this).apply {
             visibility = View.GONE
@@ -208,6 +166,36 @@ class MainActivity : Activity() {
 
         setContentView(root)
 
+        // ضبط مناطق الضغط حسب أبعاد الصورة الفعلية
+        homeScreen.post {
+            val imageWidth = homeScreen.width
+            val imageHeight = homeScreen.height
+
+            if (imageWidth > 0 && imageHeight > 0) {
+
+                val buttonWidth = (imageWidth * 0.456f).toInt()
+                val buttonHeight = (imageHeight * 0.092f).toInt()
+
+                moviesButton.layoutParams =
+                    FrameLayout.LayoutParams(
+                        buttonWidth,
+                        buttonHeight
+                    ).apply {
+                        leftMargin = (imageWidth * 0.030f).toInt()
+                        topMargin = (imageHeight * 0.183f).toInt()
+                    }
+
+                showsButton.layoutParams =
+                    FrameLayout.LayoutParams(
+                        buttonWidth,
+                        buttonHeight
+                    ).apply {
+                        leftMargin = (imageWidth * 0.513f).toInt()
+                        topMargin = (imageHeight * 0.183f).toInt()
+                    }
+            }
+        }
+
         moviesButton.setOnClickListener {
             openSection(moviesUrl)
         }
@@ -215,11 +203,28 @@ class MainActivity : Activity() {
         showsButton.setOnClickListener {
             openSection(showsUrl)
         }
+
+        // ترتيب التنقل بالريموت بين الزرين
+        moviesButton.nextFocusRightId = showsButton.id
+        showsButton.nextFocusLeftId = moviesButton.id
+    }
+
+    private fun createTouchArea(description: String): View {
+        return View(this).apply {
+            id = View.generateViewId()
+            contentDescription = description
+            setBackgroundColor(Color.TRANSPARENT)
+            isFocusable = true
+            isFocusableInTouchMode = true
+            isClickable = true
+        }
     }
 
     @Suppress("DEPRECATION")
     override fun onBackPressed() {
-        if (::webView.isInitialized && webView.visibility == View.VISIBLE) {
+        if (::webView.isInitialized &&
+            webView.visibility == View.VISIBLE
+        ) {
             if (webView.canGoBack()) {
                 webView.goBack()
             } else {
@@ -236,9 +241,5 @@ class MainActivity : Activity() {
         }
 
         super.onDestroy()
-    }
-
-    private fun dp(value: Int): Int {
-        return (value * resources.displayMetrics.density).toInt()
     }
 }
