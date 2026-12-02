@@ -74,15 +74,6 @@ class MainActivity : Activity() {
                 host.endsWith(".luugy.com")
     }
 
-    private fun isKurdSportUrl(url: String?): Boolean {
-        if (url.isNullOrBlank()) return false
-
-        val host = Uri.parse(url).host?.lowercase() ?: return false
-
-        return host == "kurdsport.online" ||
-                host.endsWith(".kurdsport.online")
-    }
-
     private fun showBlockedMessage() {
         Toast.makeText(
             this,
@@ -130,7 +121,26 @@ class MainActivity : Activity() {
 
         val moviesButton = createTouchArea("Dida Movies")
         val showsButton = createTouchArea("Dida Shows")
-        val liveButton = createTouchArea("Dida Live")
+
+        // زر Dida Live ظاهر فعليًا
+        val liveButton = TextView(this).apply {
+            text = "Dida Live"
+            textSize = 18f
+            setTextColor(Color.WHITE)
+            typeface = Typeface.DEFAULT_BOLD
+            gravity = Gravity.CENTER
+            isFocusable = true
+            isFocusableInTouchMode = true
+            isClickable = true
+            contentDescription = "Dida Live"
+
+            background = GradientDrawable().apply {
+                shape = GradientDrawable.RECTANGLE
+                cornerRadius = dp(12).toFloat()
+                setColor(Color.rgb(20, 35, 75))
+                setStroke(dp(2), Color.rgb(0, 212, 160))
+            }
+        }
 
         homeScreen.addView(moviesButton)
         homeScreen.addView(showsButton)
@@ -187,78 +197,12 @@ class MainActivity : Activity() {
 
             webViewClient = object : WebViewClient() {
 
-                override fun onPageFinished(view: WebView?, url: String?) {
+                // إيقاف مراقبة وتغيير نصوص صفحات المواقع لتقليل التعليق
+                override fun onPageFinished(
+                    view: WebView?,
+                    url: String?
+                ) {
                     super.onPageFinished(view, url)
-
-                    // لا نغيّر أسماء أو نصوص موقع Kurd Sport
-                    if (isKurdSportUrl(url)) {
-                        return
-                    }
-
-                    val isMoviesPage =
-                        url?.contains("qfilm", ignoreCase = true) == true
-
-                    val replacement = if (isMoviesPage) {
-                        "Dida Movies"
-                    } else {
-                        "Dida Shows"
-                    }
-
-                    val pattern = if (isMoviesPage) {
-                        "Q\\s*فيلم|Q\\s*Film"
-                    } else {
-                        "موقع\\s*لاروزا|لاروزا|Laroza"
-                    }
-
-                    val safePattern = pattern.replace("\\", "\\\\")
-
-                    val script = """
-                        (function() {
-                            const pattern = new RegExp('$safePattern', 'gi');
-                            const replacement = '$replacement';
-
-                            function replaceBranding() {
-                                if (!document.body) return;
-
-                                const walker = document.createTreeWalker(
-                                    document.body,
-                                    NodeFilter.SHOW_TEXT
-                                );
-
-                                let node;
-
-                                while ((node = walker.nextNode())) {
-                                    if (node.nodeValue) {
-                                        pattern.lastIndex = 0;
-                                        node.nodeValue =
-                                            node.nodeValue.replace(pattern, replacement);
-                                    }
-                                }
-
-                                pattern.lastIndex = 0;
-                                document.title =
-                                    document.title.replace(pattern, replacement);
-                            }
-
-                            replaceBranding();
-
-                            if (!window.didaBrandingObserver) {
-                                window.didaBrandingObserver =
-                                    new MutationObserver(replaceBranding);
-
-                                window.didaBrandingObserver.observe(
-                                    document.documentElement,
-                                    {
-                                        childList: true,
-                                        subtree: true,
-                                        characterData: true
-                                    }
-                                );
-                            }
-                        })();
-                    """.trimIndent()
-
-                    view?.evaluateJavascript(script, null)
                 }
 
                 override fun shouldOverrideUrlLoading(
@@ -354,7 +298,7 @@ class MainActivity : Activity() {
                         topMargin = (imageHeight * 0.183f).toInt()
                     }
 
-                // زر Dida Live في المنتصف أسفل الزرين
+                // Dida Live أسفل الزرين
                 liveButton.layoutParams =
                     FrameLayout.LayoutParams(
                         buttonWidth,
@@ -416,7 +360,8 @@ class MainActivity : Activity() {
 
         if (vpnConnected) {
             disconnectVpn()
-        } else if (vpnConfigFile.exists() &&
+        } else if (
+            vpnConfigFile.exists() &&
             vpnConfigFile.length() > 0L
         ) {
             requestVpnPermissionAndConnect()
@@ -620,7 +565,8 @@ class MainActivity : Activity() {
 
     @Suppress("DEPRECATION")
     override fun onBackPressed() {
-        if (::webView.isInitialized &&
+        if (
+            ::webView.isInitialized &&
             webView.visibility == View.VISIBLE
         ) {
             if (webView.canGoBack()) {
@@ -635,6 +581,7 @@ class MainActivity : Activity() {
 
     override fun onDestroy() {
         if (::webView.isInitialized) {
+            webView.stopLoading()
             webView.destroy()
         }
 
