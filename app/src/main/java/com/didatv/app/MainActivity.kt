@@ -4,7 +4,6 @@ package com.didatv.app
 import android.app.Activity
 import android.app.AlertDialog
 import android.content.Intent
-import android.content.pm.ActivityInfo
 import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
@@ -34,12 +33,11 @@ class MainActivity : Activity() {
     private lateinit var homeScreen: FrameLayout
     private lateinit var vpnButton: TextView
 
-    // Fullscreen video
+    // Fullscreen video support
     private var fullscreenView: View? = null
     private var fullscreenCallback: WebChromeClient.CustomViewCallback? = null
     private var fullscreenContainer: FrameLayout? = null
     private var previousSystemUiVisibility: Int = 0
-    private var previousOrientation: Int = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
     private var isFullscreen = false
 
     private val moviesUrl = "https://a.qfilm.tv/"
@@ -251,8 +249,6 @@ class MainActivity : Activity() {
                     previousSystemUiVisibility =
                         window.decorView.systemUiVisibility
 
-                    previousOrientation = requestedOrientation
-
                     val container = FrameLayout(this@MainActivity).apply {
                         setBackgroundColor(Color.BLACK)
 
@@ -290,9 +286,6 @@ class MainActivity : Activity() {
                                 or View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN
                                 or View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION
                         )
-
-                    requestedOrientation =
-                        ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
 
                     isFullscreen = true
                 }
@@ -463,8 +456,6 @@ class MainActivity : Activity() {
 
         window.decorView.systemUiVisibility =
             previousSystemUiVisibility
-
-        requestedOrientation = previousOrientation
 
         isFullscreen = false
     }
