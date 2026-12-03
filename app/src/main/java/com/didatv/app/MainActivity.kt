@@ -4,6 +4,7 @@ package com.didatv.app
 import android.app.Activity
 import android.app.AlertDialog
 import android.content.Intent
+import android.content.pm.ActivityInfo
 import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
@@ -12,6 +13,7 @@ import android.net.VpnService
 import android.os.Bundle
 import android.view.Gravity
 import android.view.View
+import android.view.ViewGroup
 import android.webkit.WebChromeClient
 import android.webkit.WebResourceRequest
 import android.webkit.WebResourceResponse
@@ -31,6 +33,14 @@ class MainActivity : Activity() {
     private lateinit var webView: WebView
     private lateinit var homeScreen: FrameLayout
     private lateinit var vpnButton: TextView
+
+    // Fullscreen video
+    private var fullscreenView: View? = null
+    private var fullscreenCallback: WebChromeClient.CustomViewCallback? = null
+    private var fullscreenContainer: FrameLayout? = null
+    private var previousSystemUiVisibility: Int = 0
+    private var previousOrientation: Int = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
+    private var isFullscreen = false
 
     private val moviesUrl = "https://a.qfilm.tv/"
     private val showsUrl = "https://laroza1.homes/home.24"
@@ -224,7 +234,82 @@ class MainActivity : Activity() {
             settings.loadWithOverviewMode = true
             settings.javaScriptCanOpenWindowsAutomatically = true
 
-            webChromeClient = WebChromeClient()
+            webChromeClient = object : WebChromeClient() {
+
+                override fun onShowCustomView(
+                    view: View,
+                    callback: CustomViewCallback
+                ) {
+                    if (fullscreenView != null) {
+                        callback.onCustomViewHidden()
+                        return
+                    }
+
+                    fullscreenView = view
+                    fullscreenCallback = callback
+
+                    previousSystemUiVisibility =
+                        window.decorView.systemUiVisibility
+
+                    previousOrientation = requestedOrientation
+
+                    val container = FrameLayout(this@MainActivity).apply {
+                        setBackgroundColor(Color.BLACK)
+
+                        addView(
+                            view,
+                            FrameLayout.LayoutParams(
+                                FrameLayout.LayoutParams.MATCH_PARENT,
+                                FrameLayout.LayoutParams.MATCH_PARENT
+                            )
+                        )
+                    }
+
+                    fullscreenContainer = container
+
+                    val decorView = window.decorView as ViewGroup
+
+                    decorView.addView(
+                        container,
+                        ViewGroup.LayoutParams(
+                            ViewGroup.LayoutParams.MATCH_PARENT,
+                            ViewGroup.LayoutParams.MATCH_PARENT
+                        )
+                    )
+
+                    window.addFlags(
+                        android.view.WindowManager.LayoutParams.FLAG_FULLSCREEN
+                    )
+
+                    window.decorView.systemUiVisibility =
+                        (
+                            View.SYSTEM_UI_FLAG_FULLSCREEN
+                                or View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
+                                or View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY
+                                or View.SYSTEM_UI_FLAG_LAYOUT_STABLE
+                                or View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN
+                                or View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION
+                        )
+
+                    requestedOrientation =
+                        ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+
+                    isFullscreen = true
+                }
+
+                @Suppress("DEPRECATION")
+                override fun onShowCustomView(
+                    view: View,
+                    requestedOrientation: Int,
+                    callback: CustomViewCallback
+                ) {
+                    onShowCustomView(view, callback)
+                }
+
+                override fun onHideCustomView() {
+                    exitFullscreen()
+                }
+            }
 
             webViewClient = object : WebViewClient() {
 
@@ -354,6 +439,34 @@ class MainActivity : Activity() {
 
         moviesButton.nextFocusRightId = showsButton.id
         showsButton.nextFocusLeftId = moviesButton.id
+    }
+
+    // الخروج من وضع ملء الشاشة
+    private fun exitFullscreen() {
+        if (fullscreenView == null) return
+
+        val decorView = window.decorView as ViewGroup
+
+        fullscreenContainer?.let {
+            decorView.removeView(it)
+        }
+
+        fullscreenContainer = null
+        fullscreenView = null
+
+        fullscreenCallback?.onCustomViewHidden()
+        fullscreenCallback = null
+
+        window.clearFlags(
+            android.view.WindowManager.LayoutParams.FLAG_FULLSCREEN
+        )
+
+        window.decorView.systemUiVisibility =
+            previousSystemUiVisibility
+
+        requestedOrientation = previousOrientation
+
+        isFullscreen = false
     }
 
     private fun updateVpnButton() {
@@ -595,6 +708,11 @@ class MainActivity : Activity() {
 
     @Suppress("DEPRECATION")
     override fun onBackPressed() {
+        if (isFullscreen) {
+            exitFullscreen()
+            return
+        }
+
         if (
             ::webView.isInitialized &&
             webView.visibility == View.VISIBLE
@@ -610,6 +728,10 @@ class MainActivity : Activity() {
     }
 
     override fun onDestroy() {
+        if (isFullscreen) {
+            exitFullscreen()
+        }
+
         if (::webView.isInitialized) {
             webView.stopLoading()
             webView.destroy()
