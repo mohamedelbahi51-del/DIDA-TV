@@ -95,9 +95,9 @@ class MainActivity : Activity() {
         "https://translate.google.com/translate?sl=auto&tl=ar&u=" +
                 Uri.encode(liveTwoOriginalUrl)
 
-    // Alwan Sports
+    // Alwan Sports - Homepage
     private val alwanSportsUrl =
-        "https://alwanlive.stream/?channel=1"
+        "https://alwanlive.stream/"
 
     private val vpnConfigFile: java.io.File
         get() = java.io.File(filesDir, "dida_wireguard.conf")
