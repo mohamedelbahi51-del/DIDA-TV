@@ -13,9 +13,11 @@ import android.os.Bundle
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
+import android.webkit.CookieManager
 import android.webkit.WebChromeClient
 import android.webkit.WebResourceRequest
 import android.webkit.WebResourceResponse
+import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.widget.FrameLayout
@@ -32,6 +34,10 @@ class MainActivity : Activity() {
     private lateinit var webView: WebView
     private lateinit var homeScreen: FrameLayout
     private lateinit var vpnButton: TextView
+    private lateinit var rootContainer: FrameLayout
+
+    // Popup WebView support
+    private var popupWebView: WebView? = null
 
     // Fullscreen video support
     private var fullscreenView: View? = null
@@ -40,42 +46,33 @@ class MainActivity : Activity() {
     private var previousSystemUiVisibility: Int = 0
     private var isFullscreen = false
 
-    // TV remote support
+    // Android TV remote support
+    // Important: do not override window.open or force target=_self.
     private val tvRemoteScript = """
         (function () {
           if (window.__didaRemoteFixInstalled) return;
           window.__didaRemoteFixInstalled = true;
 
-          function makeSameWindow() {
-            document.querySelectorAll('a[target="_blank"]').forEach(function (a) {
-              a.setAttribute("target", "_self");
-            });
-          }
-
-          makeSameWindow();
-          new MutationObserver(makeSameWindow).observe(document.documentElement, {
-            childList: true, subtree: true, attributes: true, attributeFilter: ["target"]
-          });
-
-          window.open = function (url) {
-            if (url) { window.location.href = url; }
-            return window;
-          };
-
           document.addEventListener("keydown", function (event) {
             var code = event.keyCode || event.which;
             var isOk = event.key === "Enter" || event.key === " " ||
-                       event.key === "Spacebar" || code === 13 || code === 23 ||
-                       code === 32 || code === 66;
+                       event.key === "Spacebar" || code === 13 ||
+                       code === 23 || code === 32 || code === 66;
+
             if (!isOk || event.repeat) return;
 
             var el = document.activeElement;
-            if (!el || el === document.body || el === document.documentElement) return;
+            if (!el || el === document.body ||
+                el === document.documentElement) return;
 
-            if (el.closest && el.closest('a,button,input,select,textarea,summary,video,audio,[contenteditable="true"]')) return;
+            if (el.closest && el.closest(
+                'a,button,input,select,textarea,summary,video,audio,' +
+                '[contenteditable="true"]'
+            )) return;
 
             var customFocusable = el.matches &&
               el.matches('[role="button"],[onclick],[tabindex]');
+
             if (!customFocusable) return;
 
             event.preventDefault();
@@ -98,7 +95,7 @@ class MainActivity : Activity() {
         "https://translate.google.com/translate?sl=auto&tl=ar&u=" +
                 Uri.encode(liveTwoOriginalUrl)
 
-    // NEW: Alwan Sports
+    // Alwan Sports
     private val alwanSportsUrl =
         "https://alwanlive.stream/?channel=1"
 
@@ -150,6 +147,8 @@ class MainActivity : Activity() {
     }
 
     private fun openSection(url: String) {
+        closePopupWebView()
+
         homeScreen.visibility = View.GONE
         webView.visibility = View.VISIBLE
         webView.isFocusable = true
@@ -159,6 +158,8 @@ class MainActivity : Activity() {
     }
 
     private fun showHome() {
+        closePopupWebView()
+
         webView.stopLoading()
         webView.visibility = View.GONE
         homeScreen.visibility = View.VISIBLE
@@ -182,7 +183,6 @@ class MainActivity : Activity() {
             .show()
     }
 
-    // Create Alwan Sports button
     private fun createAlwanButton(): TextView {
         return TextView(this).apply {
             id = View.generateViewId()
@@ -205,13 +205,142 @@ class MainActivity : Activity() {
         }
     }
 
+    // Common WebView settings for main and popup WebViews
+    private fun configureWebView(view: WebView) {
+        view.settings.apply {
+            javaScriptEnabled = true
+            domStorageEnabled = true
+            loadsImagesAutomatically = true
+            useWideViewPort = true
+            loadWithOverviewMode = true
+
+            javaScriptCanOpenWindowsAutomatically = true
+            setSupportMultipleWindows(true)
+
+            mediaPlaybackRequiresUserGesture = false
+            mixedContentMode = WebSettings.MIXED_CONTENT_COMPATIBILITY_MODE
+
+            allowFileAccess = true
+            allowContentAccess = true
+        }
+
+        view.isFocusable = true
+        view.isFocusableInTouchMode = true
+
+        CookieManager.getInstance().setAcceptCookie(true)
+        CookieManager.getInstance()
+            .setAcceptThirdPartyCookies(view, true)
+    }
+
+    private fun createWebViewClient(): WebViewClient {
+        return object : WebViewClient() {
+
+            override fun onPageFinished(
+                view: WebView?,
+                url: String?
+            ) {
+                super.onPageFinished(view, url)
+                view?.evaluateJavascript(tvRemoteScript, null)
+            }
+
+            override fun shouldOverrideUrlLoading(
+                view: WebView?,
+                request: WebResourceRequest?
+            ): Boolean {
+                val url = request?.url?.toString()
+
+                if (isBlockedUrl(url)) {
+                    showBlockedMessage()
+                    return true
+                }
+
+                return false
+            }
+
+            @Suppress("DEPRECATION")
+            override fun shouldOverrideUrlLoading(
+                view: WebView?,
+                url: String?
+            ): Boolean {
+                if (isBlockedUrl(url)) {
+                    showBlockedMessage()
+                    return true
+                }
+
+                return false
+            }
+
+            override fun shouldInterceptRequest(
+                view: WebView?,
+                request: WebResourceRequest?
+            ): WebResourceResponse? {
+                val url = request?.url?.toString()
+
+                if (isBlockedUrl(url)) {
+                    return WebResourceResponse(
+                        "text/plain",
+                        "UTF-8",
+                        403,
+                        "Blocked",
+                        emptyMap(),
+                        ByteArrayInputStream(ByteArray(0))
+                    )
+                }
+
+                return super.shouldInterceptRequest(view, request)
+            }
+        }
+    }
+
+    private fun closePopupWebView() {
+        popupWebView?.let { popup ->
+            (popup.parent as? ViewGroup)?.removeView(popup)
+            popup.stopLoading()
+            popup.destroy()
+        }
+
+        popupWebView = null
+    }
+
+    private fun createPopupWebView(): WebView {
+        val popup = WebView(this)
+
+        configureWebView(popup)
+
+        popup.webViewClient = createWebViewClient()
+
+        // Use the same Chrome client so popup video can enter fullscreen.
+        popup.webChromeClient = webView.webChromeClient
+
+        popup.setBackgroundColor(Color.BLACK)
+
+        return popup
+    }
+
+    private fun showPopupWebView(popup: WebView) {
+        closePopupWebView()
+
+        popupWebView = popup
+
+        rootContainer.addView(
+            popup,
+            FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT,
+                FrameLayout.LayoutParams.MATCH_PARENT
+            )
+        )
+
+        popup.bringToFront()
+        popup.requestFocus()
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
         window.statusBarColor = Color.rgb(12, 15, 35)
         window.navigationBarColor = Color.rgb(12, 15, 35)
 
-        val root = FrameLayout(this).apply {
+        rootContainer = FrameLayout(this).apply {
             setBackgroundColor(Color.rgb(12, 15, 35))
         }
 
@@ -254,7 +383,6 @@ class MainActivity : Activity() {
             }
         }
 
-        // NEW: Alwan Sports button
         val alwanButton = createAlwanButton()
 
         homeScreen.addView(moviesButton)
@@ -270,6 +398,7 @@ class MainActivity : Activity() {
             typeface = Typeface.DEFAULT_BOLD
             gravity = Gravity.CENTER
             isFocusable = true
+            isFocusableInTouchMode = true
             isClickable = true
             contentDescription = "VPN connection"
 
@@ -299,19 +428,11 @@ class MainActivity : Activity() {
 
         updateVpnButton()
 
+        // Main WebView
         webView = WebView(this).apply {
             visibility = View.GONE
 
-            settings.javaScriptEnabled = true
-            settings.domStorageEnabled = true
-            settings.loadsImagesAutomatically = true
-            settings.useWideViewPort = true
-            settings.loadWithOverviewMode = true
-            settings.javaScriptCanOpenWindowsAutomatically = true
-            settings.setSupportMultipleWindows(false)
-
-            isFocusable = true
-            isFocusableInTouchMode = true
+            configureWebView(this)
 
             webChromeClient = object : WebChromeClient() {
 
@@ -383,68 +504,46 @@ class MainActivity : Activity() {
                 override fun onHideCustomView() {
                     exitFullscreen()
                 }
+
+                // Handle links that use window.open or target="_blank"
+                override fun onCreateWindow(
+                    view: WebView?,
+                    isDialog: Boolean,
+                    isUserGesture: Boolean,
+                    resultMsg: android.os.Message?
+                ): Boolean {
+                    if (view == null || resultMsg == null) {
+                        return false
+                    }
+
+                    val popup = createPopupWebView()
+
+                    val transport =
+                        resultMsg.obj as? WebView.WebViewTransport
+
+                    if (transport == null) {
+                        popup.destroy()
+                        return false
+                    }
+
+                    transport.webView = popup
+                    resultMsg.sendToTarget()
+
+                    showPopupWebView(popup)
+
+                    return true
+                }
+
+                override fun onCloseWindow(window: WebView?) {
+                    closePopupWebView()
+                    webView.requestFocus()
+                }
             }
 
-            webViewClient = object : WebViewClient() {
-
-                override fun onPageFinished(
-                    view: WebView?,
-                    url: String?
-                ) {
-                    super.onPageFinished(view, url)
-                    view?.evaluateJavascript(tvRemoteScript, null)
-                }
-
-                override fun shouldOverrideUrlLoading(
-                    view: WebView?,
-                    request: WebResourceRequest?
-                ): Boolean {
-                    val url = request?.url?.toString()
-
-                    if (isBlockedUrl(url)) {
-                        showBlockedMessage()
-                        return true
-                    }
-
-                    return false
-                }
-
-                @Suppress("DEPRECATION")
-                override fun shouldOverrideUrlLoading(
-                    view: WebView?,
-                    url: String?
-                ): Boolean {
-                    if (isBlockedUrl(url)) {
-                        showBlockedMessage()
-                        return true
-                    }
-
-                    return false
-                }
-
-                override fun shouldInterceptRequest(
-                    view: WebView?,
-                    request: WebResourceRequest?
-                ): WebResourceResponse? {
-                    val url = request?.url?.toString()
-
-                    if (isBlockedUrl(url)) {
-                        return WebResourceResponse(
-                            "text/plain",
-                            "UTF-8",
-                            403,
-                            "Blocked",
-                            emptyMap(),
-                            ByteArrayInputStream(ByteArray(0))
-                        )
-                    }
-
-                    return super.shouldInterceptRequest(view, request)
-                }
-            }
+            webViewClient = createWebViewClient()
         }
 
-        root.addView(
+        rootContainer.addView(
             homeScreen,
             FrameLayout.LayoutParams(
                 FrameLayout.LayoutParams.MATCH_PARENT,
@@ -452,7 +551,7 @@ class MainActivity : Activity() {
             )
         )
 
-        root.addView(
+        rootContainer.addView(
             webView,
             FrameLayout.LayoutParams(
                 FrameLayout.LayoutParams.MATCH_PARENT,
@@ -460,7 +559,7 @@ class MainActivity : Activity() {
             )
         )
 
-        setContentView(root)
+        setContentView(rootContainer)
 
         homeScreen.post {
             val imageWidth = homeScreen.width
@@ -488,7 +587,6 @@ class MainActivity : Activity() {
                         topMargin = (imageHeight * 0.183f).toInt()
                     }
 
-                // Dida Live
                 liveButton.layoutParams =
                     FrameLayout.LayoutParams(
                         buttonWidth,
@@ -498,7 +596,6 @@ class MainActivity : Activity() {
                         topMargin = (imageHeight * 0.292f).toInt()
                     }
 
-                // NEW: Alwan Sports below Dida Live
                 alwanButton.layoutParams =
                     FrameLayout.LayoutParams(
                         buttonWidth,
@@ -522,7 +619,6 @@ class MainActivity : Activity() {
             showLiveChoices()
         }
 
-        // NEW: Open Alwan Sports inside the same WebView
         alwanButton.setOnClickListener {
             openSection(alwanSportsUrl)
         }
@@ -534,7 +630,7 @@ class MainActivity : Activity() {
         alwanButton.nextFocusUpId = liveButton.id
     }
 
-    // Exit fullscreen
+    // Exit fullscreen video
     private fun exitFullscreen() {
         if (fullscreenView == null) return
 
@@ -804,6 +900,16 @@ class MainActivity : Activity() {
             return
         }
 
+        popupWebView?.let { popup ->
+            if (popup.canGoBack()) {
+                popup.goBack()
+            } else {
+                closePopupWebView()
+                webView.requestFocus()
+            }
+            return
+        }
+
         if (
             ::webView.isInitialized &&
             webView.visibility == View.VISIBLE
@@ -822,6 +928,8 @@ class MainActivity : Activity() {
         if (isFullscreen) {
             exitFullscreen()
         }
+
+        closePopupWebView()
 
         if (::webView.isInitialized) {
             webView.stopLoading()
