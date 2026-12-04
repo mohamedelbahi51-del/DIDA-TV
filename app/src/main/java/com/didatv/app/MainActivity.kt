@@ -1,4 +1,3 @@
-
 package com.didatv.app
 
 import android.app.Activity
@@ -39,6 +38,52 @@ class MainActivity : Activity() {
     private var fullscreenContainer: FrameLayout? = null
     private var previousSystemUiVisibility: Int = 0
     private var isFullscreen = false
+
+    // TV remote: activate custom focusable movie cards with OK/Enter.
+    private val tvRemoteScript = """
+        (function () {
+          if (window.__didaRemoteFixInstalled) return;
+          window.__didaRemoteFixInstalled = true;
+
+          function makeSameWindow() {
+            document.querySelectorAll('a[target="_blank"]').forEach(function (a) {
+              a.setAttribute("target", "_self");
+            });
+          }
+
+          makeSameWindow();
+          new MutationObserver(makeSameWindow).observe(document.documentElement, {
+            childList: true, subtree: true, attributes: true, attributeFilter: ["target"]
+          });
+
+          window.open = function (url) {
+            if (url) { window.location.href = url; }
+            return window;
+          };
+
+          document.addEventListener("keydown", function (event) {
+            var code = event.keyCode || event.which;
+            var isOk = event.key === "Enter" || event.key === " " ||
+                       event.key === "Spacebar" || code === 13 || code === 23 ||
+                       code === 32 || code === 66;
+            if (!isOk || event.repeat) return;
+
+            var el = document.activeElement;
+            if (!el || el === document.body || el === document.documentElement) return;
+
+            // Keep native links, buttons, fields and media controls unchanged.
+            if (el.closest && el.closest('a,button,input,select,textarea,summary,video,audio,[contenteditable="true"]')) return;
+
+            var customFocusable = el.matches &&
+              el.matches('[role="button"],[onclick],[tabindex]');
+            if (!customFocusable) return;
+
+            event.preventDefault();
+            event.stopImmediatePropagation();
+            el.click();
+          }, true);
+        })();
+    """.trimIndent()
 
     private val moviesUrl = "https://a.qfilm.tv/"
     private val showsUrl = "https://laroza1.homes/home.24"
@@ -105,6 +150,9 @@ class MainActivity : Activity() {
     private fun openSection(url: String) {
         homeScreen.visibility = View.GONE
         webView.visibility = View.VISIBLE
+        webView.isFocusable = true
+        webView.isFocusableInTouchMode = true
+        webView.requestFocus()
         webView.loadUrl(url)
     }
 
@@ -232,6 +280,12 @@ class MainActivity : Activity() {
             settings.loadWithOverviewMode = true
             settings.javaScriptCanOpenWindowsAutomatically = true
 
+            // Keep target=_blank/window.open navigations inside this WebView.
+            settings.setSupportMultipleWindows(false)
+
+            isFocusable = true
+            isFocusableInTouchMode = true
+
             webChromeClient = object : WebChromeClient() {
 
                 override fun onShowCustomView(
@@ -311,6 +365,9 @@ class MainActivity : Activity() {
                     url: String?
                 ) {
                     super.onPageFinished(view, url)
+
+                    // TV remote OK support for custom focusable movie cards.
+                    view?.evaluateJavascript(tvRemoteScript, null)
                 }
 
                 override fun shouldOverrideUrlLoading(
