@@ -1,3 +1,4 @@
+
 package com.didatv.app
 
 import android.app.Activity
@@ -39,7 +40,7 @@ class MainActivity : Activity() {
     private var previousSystemUiVisibility: Int = 0
     private var isFullscreen = false
 
-    // TV remote: activate custom focusable movie cards with OK/Enter.
+    // TV remote support
     private val tvRemoteScript = """
         (function () {
           if (window.__didaRemoteFixInstalled) return;
@@ -71,7 +72,6 @@ class MainActivity : Activity() {
             var el = document.activeElement;
             if (!el || el === document.body || el === document.documentElement) return;
 
-            // Keep native links, buttons, fields and media controls unchanged.
             if (el.closest && el.closest('a,button,input,select,textarea,summary,video,audio,[contenteditable="true"]')) return;
 
             var customFocusable = el.matches &&
@@ -88,17 +88,19 @@ class MainActivity : Activity() {
     private val moviesUrl = "https://a.qfilm.tv/"
     private val showsUrl = "https://laroza1.homes/home.24"
 
-    // Dida Live 1
+    // Dida Live
     private val liveOneUrl = "https://xcinematv.com/"
 
-    // Dida Live 2 - Xendan Sport
     private val liveTwoOriginalUrl =
         "https://www.xendan.org/Sport/babetakan?babet=26&title=%DB%8C%D8%A7%D8%B1%DB%8C%20%DA%95%D8%A7%D8%B3%D8%AA%DB%95%D9%88%D8%AE%DB%86"
 
-    // محاولة ترجمة صفحة Xendan إلى العربية
     private val liveTwoArabicUrl =
         "https://translate.google.com/translate?sl=auto&tl=ar&u=" +
                 Uri.encode(liveTwoOriginalUrl)
+
+    // NEW: Alwan Sports
+    private val alwanSportsUrl =
+        "https://alwanlive.stream/?channel=1"
 
     private val vpnConfigFile: java.io.File
         get() = java.io.File(filesDir, "dida_wireguard.conf")
@@ -162,7 +164,6 @@ class MainActivity : Activity() {
         homeScreen.visibility = View.VISIBLE
     }
 
-    // قائمة اختيار قسمي Dida Live
     private fun showLiveChoices() {
         val choices = arrayOf(
             "Dida Live 1 — XCinema TV",
@@ -179,6 +180,29 @@ class MainActivity : Activity() {
             }
             .setNegativeButton("إلغاء", null)
             .show()
+    }
+
+    // Create Alwan Sports button
+    private fun createAlwanButton(): TextView {
+        return TextView(this).apply {
+            id = View.generateViewId()
+            text = "ALWAN SPORTS"
+            textSize = 17f
+            setTextColor(Color.WHITE)
+            typeface = Typeface.DEFAULT_BOLD
+            gravity = Gravity.CENTER
+            isFocusable = true
+            isFocusableInTouchMode = true
+            isClickable = true
+            contentDescription = "Alwan Sports"
+
+            background = GradientDrawable().apply {
+                shape = GradientDrawable.RECTANGLE
+                cornerRadius = dp(12).toFloat()
+                setColor(Color.rgb(20, 35, 75))
+                setStroke(dp(2), Color.rgb(0, 212, 160))
+            }
+        }
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -209,8 +233,9 @@ class MainActivity : Activity() {
         val moviesButton = createTouchArea("Dida Movies")
         val showsButton = createTouchArea("Dida Shows")
 
-        // زر Dida Live
+        // Dida Live button
         val liveButton = TextView(this).apply {
+            id = View.generateViewId()
             text = "Dida Live"
             textSize = 18f
             setTextColor(Color.WHITE)
@@ -229,11 +254,15 @@ class MainActivity : Activity() {
             }
         }
 
+        // NEW: Alwan Sports button
+        val alwanButton = createAlwanButton()
+
         homeScreen.addView(moviesButton)
         homeScreen.addView(showsButton)
         homeScreen.addView(liveButton)
+        homeScreen.addView(alwanButton)
 
-        // زر VPN
+        // VPN button
         vpnButton = TextView(this).apply {
             text = "VPN"
             textSize = 12f
@@ -279,8 +308,6 @@ class MainActivity : Activity() {
             settings.useWideViewPort = true
             settings.loadWithOverviewMode = true
             settings.javaScriptCanOpenWindowsAutomatically = true
-
-            // Keep target=_blank/window.open navigations inside this WebView.
             settings.setSupportMultipleWindows(false)
 
             isFocusable = true
@@ -365,8 +392,6 @@ class MainActivity : Activity() {
                     url: String?
                 ) {
                     super.onPageFinished(view, url)
-
-                    // TV remote OK support for custom focusable movie cards.
                     view?.evaluateJavascript(tvRemoteScript, null)
                 }
 
@@ -463,7 +488,7 @@ class MainActivity : Activity() {
                         topMargin = (imageHeight * 0.183f).toInt()
                     }
 
-                // زر Dida Live أسفل الزرين
+                // Dida Live
                 liveButton.layoutParams =
                     FrameLayout.LayoutParams(
                         buttonWidth,
@@ -471,6 +496,16 @@ class MainActivity : Activity() {
                     ).apply {
                         leftMargin = (imageWidth * 0.272f).toInt()
                         topMargin = (imageHeight * 0.292f).toInt()
+                    }
+
+                // NEW: Alwan Sports below Dida Live
+                alwanButton.layoutParams =
+                    FrameLayout.LayoutParams(
+                        buttonWidth,
+                        buttonHeight
+                    ).apply {
+                        leftMargin = (imageWidth * 0.272f).toInt()
+                        topMargin = (imageHeight * 0.401f).toInt()
                     }
             }
         }
@@ -487,11 +522,19 @@ class MainActivity : Activity() {
             showLiveChoices()
         }
 
+        // NEW: Open Alwan Sports inside the same WebView
+        alwanButton.setOnClickListener {
+            openSection(alwanSportsUrl)
+        }
+
         moviesButton.nextFocusRightId = showsButton.id
         showsButton.nextFocusLeftId = moviesButton.id
+
+        liveButton.nextFocusDownId = alwanButton.id
+        alwanButton.nextFocusUpId = liveButton.id
     }
 
-    // الخروج من وضع ملء الشاشة
+    // Exit fullscreen
     private fun exitFullscreen() {
         if (fullscreenView == null) return
 
