@@ -1,4 +1,3 @@
-
 package com.didatv.app
 
 import android.app.Activity
@@ -47,7 +46,6 @@ class MainActivity : Activity() {
     private var isFullscreen = false
 
     // Android TV remote support
-    // Important: do not override window.open or force target=_self.
     private val tvRemoteScript = """
         (function () {
           if (window.__didaRemoteFixInstalled) return;
@@ -95,9 +93,9 @@ class MainActivity : Activity() {
         "https://translate.google.com/translate?sl=auto&tl=ar&u=" +
                 Uri.encode(liveTwoOriginalUrl)
 
-    // Alwan Sports - Homepage
+    // Alwan Sports - Channel list page
     private val alwanSportsUrl =
-        "https://alwanlive.stream/"
+        "https://alwanlive.stream/?channel=5"
 
     private val vpnConfigFile: java.io.File
         get() = java.io.File(filesDir, "dida_wireguard.conf")
