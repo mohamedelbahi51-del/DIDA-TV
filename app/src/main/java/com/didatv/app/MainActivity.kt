@@ -44,6 +44,7 @@ class MainActivity : Activity() {
     // GeckoView: Alwan Sports only
     private var geckoView: GeckoView? = null
     private var geckoSession: GeckoSession? = null
+    private var geckoCanGoBack = false
 
     private lateinit var homeScreen: FrameLayout
     private lateinit var vpnButton: TextView
@@ -195,6 +196,20 @@ class MainActivity : Activity() {
 
                 val newSession = GeckoSession()
 
+                // Track GeckoView navigation history.
+                // GeckoSession does not provide canGoBack().
+                newSession.navigationDelegate =
+                    object : GeckoSession.NavigationDelegate {
+                        override fun onCanGoBack(
+                            session: GeckoSession,
+                            canGoBack: Boolean
+                        ) {
+                            runOnUiThread {
+                                geckoCanGoBack = canGoBack
+                            }
+                        }
+                    }
+
                 newSession.setContentDelegate(
                     object : GeckoSession.ContentDelegate {
 
@@ -234,6 +249,7 @@ class MainActivity : Activity() {
 
                 geckoSession = newSession
                 geckoView = newGeckoView
+                geckoCanGoBack = false
 
                 rootContainer.addView(
                     newGeckoView,
@@ -298,6 +314,7 @@ class MainActivity : Activity() {
         }
 
         geckoView?.visibility = View.GONE
+        geckoCanGoBack = false
 
         if (isGeckoFullscreen) {
             setGeckoFullscreen(false)
@@ -1061,8 +1078,8 @@ class MainActivity : Activity() {
             geckoView?.visibility == View.VISIBLE &&
             geckoSession != null
         ) {
-            if (geckoSession!!.canGoBack()) {
-                geckoSession!!.goBack()
+            if (geckoCanGoBack) {
+                geckoSession?.goBack()
             } else {
                 showHome()
             }
@@ -1112,6 +1129,7 @@ class MainActivity : Activity() {
 
         geckoView = null
         geckoSession = null
+        geckoCanGoBack = false
 
         super.onDestroy()
     }
