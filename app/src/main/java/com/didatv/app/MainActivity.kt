@@ -95,7 +95,7 @@ class MainActivity : Activity() {
 
     // Alwan Sports - Channel list page
     private val alwanSportsUrl =
-        "https://alwanlive.stream/?channel=5"
+        "https://alwanlive.stream/"
 
     private val vpnConfigFile: java.io.File
         get() = java.io.File(filesDir, "dida_wireguard.conf")
