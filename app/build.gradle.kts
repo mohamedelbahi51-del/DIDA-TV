@@ -1,4 +1,3 @@
-
 plugins {
     id("com.android.application")
 }
@@ -31,10 +30,6 @@ android {
 
 dependencies {
     implementation("com.wireguard.android:tunnel:1.0.20260102")
-
-    implementation(
-        "org.mozilla.geckoview:geckoview-omni:160.0.20261116130455"
-    )
 
     coreLibraryDesugaring(
         "com.android.tools:desugar_jdk_libs:2.1.5"
