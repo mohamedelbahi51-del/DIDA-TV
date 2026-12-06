@@ -22,7 +22,7 @@ import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.widget.FrameLayout
-import android.widget.ImageView
+import android.widget.LinearLayout
 import android.widget.TextView
 import android.widget.Toast
 
@@ -34,24 +34,19 @@ import java.io.ByteArrayInputStream
 
 class MainActivity : Activity() {
 
-    // Android WebView: Movies, Shows and Dida Live
     private lateinit var webView: WebView
-
     private lateinit var homeScreen: FrameLayout
     private lateinit var vpnButton: TextView
     private lateinit var rootContainer: FrameLayout
 
-    // WebView popup support
     private var popupWebView: WebView? = null
 
-    // Fullscreen support
     private var fullscreenView: View? = null
     private var fullscreenCallback: WebChromeClient.CustomViewCallback? = null
     private var fullscreenContainer: FrameLayout? = null
     private var previousSystemUiVisibility: Int = 0
     private var isFullscreen = false
 
-    // Android TV remote support
     private val tvRemoteScript = """
         (function () {
           if (window.__didaRemoteFixInstalled) return;
@@ -89,7 +84,6 @@ class MainActivity : Activity() {
     private val moviesUrl = "https://a.qfilm.tv/"
     private val showsUrl = "https://laroza1.homes/home.24"
 
-    // Dida Live
     private val liveOneUrl = "https://xcinematv.com/"
 
     private val liveTwoOriginalUrl =
@@ -99,7 +93,8 @@ class MainActivity : Activity() {
         "https://translate.google.com/translate?sl=auto&tl=ar&u=" +
                 Uri.encode(liveTwoOriginalUrl)
 
-    // WireGuard VPN
+    private val alwanSportsUrl = "https://alwanlive.stream/"
+
     private val vpnConfigFile: java.io.File
         get() = java.io.File(filesDir, "dida_wireguard.conf")
 
@@ -147,7 +142,6 @@ class MainActivity : Activity() {
         ).show()
     }
 
-    // Open Movies, Shows or Live in Android WebView.
     private fun openSection(url: String) {
         closePopupWebView()
 
@@ -188,7 +182,6 @@ class MainActivity : Activity() {
             .show()
     }
 
-    // Android WebView settings
     private fun configureWebView(view: WebView) {
         view.settings.apply {
             javaScriptEnabled = true
@@ -317,57 +310,148 @@ class MainActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
-        window.statusBarColor = Color.rgb(12, 15, 35)
-        window.navigationBarColor = Color.rgb(12, 15, 35)
+        window.statusBarColor = Color.rgb(5, 10, 22)
+        window.navigationBarColor = Color.rgb(5, 10, 22)
 
         rootContainer = FrameLayout(this).apply {
-            setBackgroundColor(Color.rgb(12, 15, 35))
+            setBackgroundColor(Color.rgb(5, 10, 22))
         }
 
-        homeScreen = FrameLayout(this)
-
-        val homeImage = ImageView(this).apply {
-            setImageResource(R.drawable.dida_home)
-            scaleType = ImageView.ScaleType.FIT_XY
+        homeScreen = FrameLayout(this).apply {
+            background = GradientDrawable(
+                GradientDrawable.Orientation.TL_BR,
+                intArrayOf(
+                    Color.rgb(4, 8, 18),
+                    Color.rgb(8, 18, 35),
+                    Color.rgb(3, 12, 25)
+                )
+            )
         }
+
+        val content = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER
+            setPadding(dp(34), dp(18), dp(34), dp(18))
+        }
+
+        val header = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER
+        }
+
+        val title = TextView(this).apply {
+            text = "DIDA TV"
+            textSize = 34f
+            setTextColor(Color.rgb(65, 220, 245))
+            typeface = Typeface.create("sans-serif-black", Typeface.BOLD)
+            gravity = Gravity.CENTER
+            letterSpacing = 0.10f
+        }
+
+        val subtitle = TextView(this).apply {
+            text = "YOUR ENTERTAINMENT HUB"
+            textSize = 11f
+            setTextColor(Color.rgb(175, 205, 220))
+            typeface = Typeface.DEFAULT_BOLD
+            gravity = Gravity.CENTER
+            letterSpacing = 0.18f
+        }
+
+        header.addView(title)
+
+        header.addView(
+            subtitle,
+            LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.WRAP_CONTENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            ).apply { topMargin = dp(2) }
+        )
+
+        content.addView(
+            header,
+            LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                dp(76)
+            )
+        )
+
+        val moviesButton = createMenuCard(
+            "🎬",
+            "Dida Movies",
+            "MOVIES & CINEMA"
+        )
+
+        val showsButton = createMenuCard(
+            "📺",
+            "Dida Shows",
+            "SERIES & SHOWS"
+        )
+
+        val topRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER
+        }
+
+        topRow.addView(
+            moviesButton,
+            LinearLayout.LayoutParams(0, dp(132), 1f).apply {
+                marginEnd = dp(9)
+            }
+        )
+
+        topRow.addView(
+            showsButton,
+            LinearLayout.LayoutParams(0, dp(132), 1f).apply {
+                marginStart = dp(9)
+            }
+        )
+
+        content.addView(
+            topRow,
+            LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                dp(132)
+            ).apply { topMargin = dp(13) }
+        )
+
+        val liveButton = createMenuCard(
+            "📡",
+            "Dida Live",
+            "LIVE TV & SPORTS CHANNELS"
+        )
+
+        content.addView(
+            liveButton,
+            LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                dp(78)
+            ).apply { topMargin = dp(13) }
+        )
+
+        val alwanButton = createMenuCard(
+            "🏆",
+            "Alwan Sports",
+            "SPORTS STREAMING"
+        )
+
+        content.addView(
+            alwanButton,
+            LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                dp(78)
+            ).apply { topMargin = dp(11) }
+        )
 
         homeScreen.addView(
-            homeImage,
+            content,
             FrameLayout.LayoutParams(
                 FrameLayout.LayoutParams.MATCH_PARENT,
                 FrameLayout.LayoutParams.MATCH_PARENT
             )
         )
 
-        val moviesButton = createTouchArea("Dida Movies")
-        val showsButton = createTouchArea("Dida Shows")
-
-        val liveButton = TextView(this).apply {
-            id = View.generateViewId()
-            text = "Dida Live"
-            textSize = 18f
-            setTextColor(Color.WHITE)
-            typeface = Typeface.DEFAULT_BOLD
-            gravity = Gravity.CENTER
-            isFocusable = true
-            isFocusableInTouchMode = true
-            isClickable = true
-            contentDescription = "Dida Live"
-
-            background = GradientDrawable().apply {
-                shape = GradientDrawable.RECTANGLE
-                cornerRadius = dp(12).toFloat()
-                setColor(Color.rgb(20, 35, 75))
-                setStroke(dp(2), Color.rgb(0, 212, 160))
-            }
-        }
-
-        homeScreen.addView(moviesButton)
-        homeScreen.addView(showsButton)
-        homeScreen.addView(liveButton)
-
-        // VPN button
         vpnButton = TextView(this).apply {
+            id = View.generateViewId()
             text = "VPN"
             textSize = 12f
             setTextColor(Color.WHITE)
@@ -380,16 +464,17 @@ class MainActivity : Activity() {
 
             background = GradientDrawable().apply {
                 shape = GradientDrawable.OVAL
-                setColor(Color.rgb(25, 35, 65))
-                setStroke(dp(2), Color.rgb(0, 212, 160))
+                setColor(Color.rgb(18, 32, 55))
+                setStroke(dp(2), Color.rgb(45, 210, 235))
             }
         }
 
         homeScreen.addView(
             vpnButton,
-            FrameLayout.LayoutParams(dp(48), dp(48)).apply {
-                gravity = Gravity.START or Gravity.CENTER_VERTICAL
-                leftMargin = dp(8)
+            FrameLayout.LayoutParams(dp(50), dp(50)).apply {
+                gravity = Gravity.TOP or Gravity.START
+                leftMargin = dp(12)
+                topMargin = dp(12)
             }
         )
 
@@ -404,10 +489,8 @@ class MainActivity : Activity() {
 
         updateVpnButton()
 
-        // Main Android WebView for all sections
         webView = WebView(this).apply {
             visibility = View.GONE
-
             configureWebView(this)
 
             webChromeClient = object : WebChromeClient() {
@@ -536,43 +619,6 @@ class MainActivity : Activity() {
 
         setContentView(rootContainer)
 
-        homeScreen.post {
-            val imageWidth = homeScreen.width
-            val imageHeight = homeScreen.height
-
-            if (imageWidth > 0 && imageHeight > 0) {
-                val buttonWidth = (imageWidth * 0.456f).toInt()
-                val buttonHeight = (imageHeight * 0.092f).toInt()
-
-                moviesButton.layoutParams =
-                    FrameLayout.LayoutParams(
-                        buttonWidth,
-                        buttonHeight
-                    ).apply {
-                        leftMargin = (imageWidth * 0.030f).toInt()
-                        topMargin = (imageHeight * 0.183f).toInt()
-                    }
-
-                showsButton.layoutParams =
-                    FrameLayout.LayoutParams(
-                        buttonWidth,
-                        buttonHeight
-                    ).apply {
-                        leftMargin = (imageWidth * 0.513f).toInt()
-                        topMargin = (imageHeight * 0.183f).toInt()
-                    }
-
-                liveButton.layoutParams =
-                    FrameLayout.LayoutParams(
-                        buttonWidth,
-                        buttonHeight
-                    ).apply {
-                        leftMargin = (imageWidth * 0.272f).toInt()
-                        topMargin = (imageHeight * 0.292f).toInt()
-                    }
-            }
-        }
-
         moviesButton.setOnClickListener {
             openSection(moviesUrl)
         }
@@ -585,8 +631,130 @@ class MainActivity : Activity() {
             showLiveChoices()
         }
 
+        alwanButton.setOnClickListener {
+            openSection(alwanSportsUrl)
+        }
+
         moviesButton.nextFocusRightId = showsButton.id
         showsButton.nextFocusLeftId = moviesButton.id
+
+        moviesButton.nextFocusDownId = liveButton.id
+        showsButton.nextFocusDownId = liveButton.id
+
+        liveButton.nextFocusUpId = moviesButton.id
+        liveButton.nextFocusDownId = alwanButton.id
+
+        alwanButton.nextFocusUpId = liveButton.id
+        vpnButton.nextFocusDownId = moviesButton.id
+
+        moviesButton.requestFocus()
+    }
+
+    private fun createMenuCard(
+        iconText: String,
+        titleText: String,
+        subtitleText: String
+    ): LinearLayout {
+
+        val card = LinearLayout(this).apply {
+            id = View.generateViewId()
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER
+            isFocusable = true
+            isFocusableInTouchMode = true
+            isClickable = true
+            contentDescription = titleText
+            setPadding(dp(12), dp(8), dp(12), dp(8))
+            background = createMenuCardBackground(false)
+        }
+
+        val icon = TextView(this).apply {
+            text = iconText
+            textSize = 32f
+            gravity = Gravity.CENTER
+            includeFontPadding = false
+        }
+
+        val labels = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+
+        val title = TextView(this).apply {
+            text = titleText
+            textSize = 19f
+            setTextColor(Color.WHITE)
+            typeface = Typeface.create("sans-serif", Typeface.BOLD)
+            gravity = Gravity.CENTER_VERTICAL
+            includeFontPadding = true
+        }
+
+        val subtitle = TextView(this).apply {
+            text = subtitleText
+            textSize = 9f
+            setTextColor(Color.rgb(135, 190, 210))
+            typeface = Typeface.DEFAULT_BOLD
+            gravity = Gravity.CENTER_VERTICAL
+            letterSpacing = 0.06f
+        }
+
+        labels.addView(title)
+
+        labels.addView(
+            subtitle,
+            LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.WRAP_CONTENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            ).apply { topMargin = dp(3) }
+        )
+
+        card.addView(
+            icon,
+            LinearLayout.LayoutParams(dp(52), dp(58))
+        )
+
+        card.addView(
+            labels,
+            LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.WRAP_CONTENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            ).apply { marginStart = dp(8) }
+        )
+
+        card.setOnFocusChangeListener { view, hasFocus ->
+            view.background = createMenuCardBackground(hasFocus)
+            view.scaleX = if (hasFocus) 1.035f else 1f
+            view.scaleY = if (hasFocus) 1.035f else 1f
+        }
+
+        return card
+    }
+
+    private fun createMenuCardBackground(
+        focused: Boolean
+    ): GradientDrawable {
+
+        return GradientDrawable().apply {
+            shape = GradientDrawable.RECTANGLE
+            cornerRadius = dp(16).toFloat()
+
+            setColor(
+                if (focused) {
+                    Color.rgb(19, 48, 70)
+                } else {
+                    Color.rgb(12, 25, 43)
+                }
+            )
+
+            setStroke(
+                if (focused) dp(3) else dp(1),
+                if (focused) {
+                    Color.rgb(80, 235, 255)
+                } else {
+                    Color.rgb(35, 125, 155)
+                }
+            )
+        }
     }
 
     private fun exitFullscreen() {
@@ -632,6 +800,7 @@ class MainActivity : Activity() {
         vpnButton.background = GradientDrawable().apply {
             shape = GradientDrawable.OVAL
             setColor(fillColor)
+
             setStroke(
                 dp(2),
                 if (vpnConnected) {
@@ -727,6 +896,7 @@ class MainActivity : Activity() {
                         Toast.LENGTH_SHORT
                     ).show()
                 }
+
             } catch (e: Exception) {
                 runOnUiThread {
                     vpnConnected = false
@@ -773,6 +943,7 @@ class MainActivity : Activity() {
                         Toast.LENGTH_SHORT
                     ).show()
                 }
+
             } catch (e: Exception) {
                 runOnUiThread {
                     vpnBusy = false
@@ -840,27 +1011,14 @@ class MainActivity : Activity() {
         }
     }
 
-    private fun createTouchArea(description: String): View {
-        return View(this).apply {
-            id = View.generateViewId()
-            contentDescription = description
-            setBackgroundColor(Color.TRANSPARENT)
-            isFocusable = true
-            isFocusableInTouchMode = true
-            isClickable = true
-        }
-    }
-
     @Suppress("DEPRECATION")
     override fun onBackPressed() {
 
-        // Android WebView fullscreen
         if (fullscreenView != null) {
             exitFullscreen()
             return
         }
 
-        // WebView popup
         popupWebView?.let { popup ->
             if (popup.canGoBack()) {
                 popup.goBack()
@@ -871,7 +1029,6 @@ class MainActivity : Activity() {
             return
         }
 
-        // Android WebView navigation
         if (
             ::webView.isInitialized &&
             webView.visibility == View.VISIBLE
