@@ -85,6 +85,7 @@ class MainActivity : Activity() {
     private val showsUrl = "https://laroza1.homes/home.24"
 
     private val liveOneUrl = "https://xcinematv.com/"
+    private val tounsifySportsUrl = "https://tounsify.com/en/sport"
 
     private val liveTwoOriginalUrl =
         "https://www.xendan.org/Sport/babetakan?babet=26&title=%DB%8C%D8%A7%D8%B1%DB%8C%20%DA%95%D8%A7%D8%B3%D8%AA%DB%95%D9%88%D8%AE%DB%86"
@@ -167,7 +168,8 @@ class MainActivity : Activity() {
     private fun showLiveChoices() {
         val choices = arrayOf(
             "Dida Live 1 — XCinema TV",
-            "Dida Live 2 — Xendan Sport (بالعربي)"
+            "Dida Live 2 — Xendan Sport (بالعربي)",
+            "Dida Live 3 — Tounsify Sports"
         )
 
         AlertDialog.Builder(this)
@@ -176,6 +178,7 @@ class MainActivity : Activity() {
                 when (selected) {
                     0 -> openSection(liveOneUrl)
                     1 -> openSection(liveTwoArabicUrl)
+                    2 -> openSection(tounsifySportsUrl)
                 }
             }
             .setNegativeButton("إلغاء", null)
