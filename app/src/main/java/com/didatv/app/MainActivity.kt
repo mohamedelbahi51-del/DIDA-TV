@@ -26,10 +26,6 @@ import android.widget.ImageView
 import android.widget.TextView
 import android.widget.Toast
 
-import org.mozilla.geckoview.GeckoRuntime
-import org.mozilla.geckoview.GeckoSession
-import org.mozilla.geckoview.GeckoView
-
 import com.wireguard.android.backend.GoBackend
 import com.wireguard.android.backend.Tunnel
 import com.wireguard.config.Config
@@ -40,11 +36,6 @@ class MainActivity : Activity() {
 
     // Android WebView: Movies, Shows and Dida Live
     private lateinit var webView: WebView
-
-    // GeckoView: Alwan Sports only
-    private var geckoView: GeckoView? = null
-    private var geckoSession: GeckoSession? = null
-    private var geckoCanGoBack = false
 
     private lateinit var homeScreen: FrameLayout
     private lateinit var vpnButton: TextView
@@ -59,7 +50,6 @@ class MainActivity : Activity() {
     private var fullscreenContainer: FrameLayout? = null
     private var previousSystemUiVisibility: Int = 0
     private var isFullscreen = false
-    private var isGeckoFullscreen = false
 
     // Android TV remote support
     private val tvRemoteScript = """
@@ -109,9 +99,6 @@ class MainActivity : Activity() {
         "https://translate.google.com/translate?sl=auto&tl=ar&u=" +
                 Uri.encode(liveTwoOriginalUrl)
 
-    // Alwan Sports - GeckoView ONLY
-    private val alwanSportsUrl = "https://alwanlive.stream/"
-
     // WireGuard VPN
     private val vpnConfigFile: java.io.File
         get() = java.io.File(filesDir, "dida_wireguard.conf")
@@ -139,11 +126,6 @@ class MainActivity : Activity() {
         }
     }
 
-    companion object {
-        // GeckoRuntime must be shared within the application process.
-        private var sharedGeckoRuntime: GeckoRuntime? = null
-    }
-
     private fun dp(value: Int): Int {
         return (value * resources.displayMetrics.density).toInt()
     }
@@ -165,11 +147,9 @@ class MainActivity : Activity() {
         ).show()
     }
 
-    // Normal sections continue using Android WebView.
+    // Open Movies, Shows or Live in Android WebView.
     private fun openSection(url: String) {
         closePopupWebView()
-
-        geckoView?.visibility = View.GONE
 
         homeScreen.visibility = View.GONE
         webView.visibility = View.VISIBLE
@@ -179,145 +159,12 @@ class MainActivity : Activity() {
         webView.loadUrl(url)
     }
 
-    // Alwan Sports uses GeckoView only.
-    private fun openAlwanSports() {
-        try {
-            closePopupWebView()
-
-            homeScreen.visibility = View.GONE
-            webView.visibility = View.GONE
-
-            val runtime = sharedGeckoRuntime
-                ?: GeckoRuntime.create(applicationContext).also {
-                    sharedGeckoRuntime = it
-                }
-
-            if (geckoView == null || geckoSession == null) {
-
-                val newSession = GeckoSession()
-
-                // Track GeckoView navigation history.
-                // GeckoSession does not provide canGoBack().
-                newSession.navigationDelegate =
-                    object : GeckoSession.NavigationDelegate {
-                        override fun onCanGoBack(
-                            session: GeckoSession,
-                            canGoBack: Boolean
-                        ) {
-                            runOnUiThread {
-                                geckoCanGoBack = canGoBack
-                            }
-                        }
-                    }
-
-                newSession.setContentDelegate(
-                    object : GeckoSession.ContentDelegate {
-
-                        override fun onFullScreen(
-                            session: GeckoSession,
-                            fullScreen: Boolean
-                        ) {
-                            runOnUiThread {
-                                setGeckoFullscreen(fullScreen)
-                            }
-                        }
-
-                        override fun onCloseRequest(session: GeckoSession) {
-                            runOnUiThread {
-                                showHome()
-                            }
-                        }
-
-                        override fun onCrash(session: GeckoSession) {
-                            runOnUiThread {
-                                Toast.makeText(
-                                    this@MainActivity,
-                                    "حدث خطأ في محرك GeckoView. حاول فتح ألوان سبورتس مرة أخرى.",
-                                    Toast.LENGTH_LONG
-                                ).show()
-
-                                showHome()
-                            }
-                        }
-                    }
-                )
-
-                newSession.open(runtime)
-
-                val newGeckoView = GeckoView(this)
-                newGeckoView.setSession(newSession)
-
-                geckoSession = newSession
-                geckoView = newGeckoView
-                geckoCanGoBack = false
-
-                rootContainer.addView(
-                    newGeckoView,
-                    FrameLayout.LayoutParams(
-                        FrameLayout.LayoutParams.MATCH_PARENT,
-                        FrameLayout.LayoutParams.MATCH_PARENT
-                    )
-                )
-            }
-
-            geckoView?.visibility = View.VISIBLE
-            geckoView?.isFocusable = true
-            geckoView?.isFocusableInTouchMode = true
-            geckoView?.requestFocus()
-
-            // Load Alwan Sports in GeckoView.
-            geckoSession?.loadUri(alwanSportsUrl)
-
-        } catch (e: Exception) {
-            Toast.makeText(
-                this,
-                "تعذر تشغيل GeckoView: ${e.message ?: "خطأ غير معروف"}",
-                Toast.LENGTH_LONG
-            ).show()
-
-            showHome()
-        }
-    }
-
-    private fun setGeckoFullscreen(fullscreen: Boolean) {
-        isGeckoFullscreen = fullscreen
-        isFullscreen = fullscreen
-
-        if (fullscreen) {
-            previousSystemUiVisibility =
-                window.decorView.systemUiVisibility
-
-            window.addFlags(WindowManager.LayoutParams.FLAG_FULLSCREEN)
-
-            window.decorView.systemUiVisibility =
-                (
-                    View.SYSTEM_UI_FLAG_FULLSCREEN
-                        or View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
-                        or View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY
-                        or View.SYSTEM_UI_FLAG_LAYOUT_STABLE
-                        or View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN
-                        or View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION
-                )
-        } else {
-            window.clearFlags(WindowManager.LayoutParams.FLAG_FULLSCREEN)
-            window.decorView.systemUiVisibility =
-                previousSystemUiVisibility
-        }
-    }
-
     private fun showHome() {
         closePopupWebView()
 
         if (::webView.isInitialized) {
             webView.stopLoading()
             webView.visibility = View.GONE
-        }
-
-        geckoView?.visibility = View.GONE
-        geckoCanGoBack = false
-
-        if (isGeckoFullscreen) {
-            setGeckoFullscreen(false)
         }
 
         homeScreen.visibility = View.VISIBLE
@@ -339,28 +186,6 @@ class MainActivity : Activity() {
             }
             .setNegativeButton("إلغاء", null)
             .show()
-    }
-
-    private fun createAlwanButton(): TextView {
-        return TextView(this).apply {
-            id = View.generateViewId()
-            text = "ALWAN SPORTS"
-            textSize = 17f
-            setTextColor(Color.WHITE)
-            typeface = Typeface.DEFAULT_BOLD
-            gravity = Gravity.CENTER
-            isFocusable = true
-            isFocusableInTouchMode = true
-            isClickable = true
-            contentDescription = "Alwan Sports"
-
-            background = GradientDrawable().apply {
-                shape = GradientDrawable.RECTANGLE
-                cornerRadius = dp(12).toFloat()
-                setColor(Color.rgb(20, 35, 75))
-                setStroke(dp(2), Color.rgb(0, 212, 160))
-            }
-        }
     }
 
     // Android WebView settings
@@ -537,12 +362,9 @@ class MainActivity : Activity() {
             }
         }
 
-        val alwanButton = createAlwanButton()
-
         homeScreen.addView(moviesButton)
         homeScreen.addView(showsButton)
         homeScreen.addView(liveButton)
-        homeScreen.addView(alwanButton)
 
         // VPN button
         vpnButton = TextView(this).apply {
@@ -582,7 +404,7 @@ class MainActivity : Activity() {
 
         updateVpnButton()
 
-        // Main Android WebView - all sections except Alwan Sports
+        // Main Android WebView for all sections
         webView = WebView(this).apply {
             visibility = View.GONE
 
@@ -748,15 +570,6 @@ class MainActivity : Activity() {
                         leftMargin = (imageWidth * 0.272f).toInt()
                         topMargin = (imageHeight * 0.292f).toInt()
                     }
-
-                alwanButton.layoutParams =
-                    FrameLayout.LayoutParams(
-                        buttonWidth,
-                        buttonHeight
-                    ).apply {
-                        leftMargin = (imageWidth * 0.272f).toInt()
-                        topMargin = (imageHeight * 0.401f).toInt()
-                    }
             }
         }
 
@@ -772,16 +585,8 @@ class MainActivity : Activity() {
             showLiveChoices()
         }
 
-        // Only this button opens GeckoView.
-        alwanButton.setOnClickListener {
-            openAlwanSports()
-        }
-
         moviesButton.nextFocusRightId = showsButton.id
         showsButton.nextFocusLeftId = moviesButton.id
-
-        liveButton.nextFocusDownId = alwanButton.id
-        alwanButton.nextFocusUpId = liveButton.id
     }
 
     private fun exitFullscreen() {
@@ -1049,13 +854,6 @@ class MainActivity : Activity() {
     @Suppress("DEPRECATION")
     override fun onBackPressed() {
 
-        // GeckoView fullscreen
-        if (isGeckoFullscreen) {
-            geckoSession?.exitFullScreen()
-            setGeckoFullscreen(false)
-            return
-        }
-
         // Android WebView fullscreen
         if (fullscreenView != null) {
             exitFullscreen()
@@ -1073,20 +871,7 @@ class MainActivity : Activity() {
             return
         }
 
-        // Alwan Sports: GeckoView navigation
-        if (
-            geckoView?.visibility == View.VISIBLE &&
-            geckoSession != null
-        ) {
-            if (geckoCanGoBack) {
-                geckoSession?.goBack()
-            } else {
-                showHome()
-            }
-            return
-        }
-
-        // Other sections: Android WebView navigation
+        // Android WebView navigation
         if (
             ::webView.isInitialized &&
             webView.visibility == View.VISIBLE
@@ -1106,30 +891,12 @@ class MainActivity : Activity() {
             exitFullscreen()
         }
 
-        if (isGeckoFullscreen) {
-            setGeckoFullscreen(false)
-        }
-
         closePopupWebView()
 
         if (::webView.isInitialized) {
             webView.stopLoading()
             webView.destroy()
         }
-
-        geckoView?.let {
-            it.releaseSession()
-        }
-
-        geckoSession?.let {
-            if (it.isOpen) {
-                it.close()
-            }
-        }
-
-        geckoView = null
-        geckoSession = null
-        geckoCanGoBack = false
 
         super.onDestroy()
     }
