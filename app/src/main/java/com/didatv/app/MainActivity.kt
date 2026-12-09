@@ -96,6 +96,9 @@ class MainActivity : Activity() {
 
     private val alwanSportsUrl = "https://alwanlive.stream/"
 
+    // Sir TV
+    private val sirTvUrl = "https://siirtv.rest/"
+
     private val vpnConfigFile: java.io.File
         get() = java.io.File(filesDir, "dida_wireguard.conf")
 
@@ -126,13 +129,42 @@ class MainActivity : Activity() {
         return (value * resources.displayMetrics.density).toInt()
     }
 
+    // Ad blocking
     private fun isBlockedUrl(url: String?): Boolean {
         if (url.isNullOrBlank()) return false
 
         val host = Uri.parse(url).host?.lowercase() ?: return false
 
-        return host == "luugy.com" ||
-                host.endsWith(".luugy.com")
+        val blockedAdHosts = listOf(
+            "doubleclick.net",
+            "googlesyndication.com",
+            "googleadservices.com",
+            "adservice.google.com",
+            "adnxs.com",
+            "popads.net",
+            "popcash.net",
+            "propellerads.com",
+            "exoclick.com",
+            "exosrv.com",
+            "adsterra.com",
+            "juicyads.com",
+            "hilltopads.net",
+            "monetag.com",
+            "taboola.com",
+            "outbrain.com",
+            "trafficjunky.net",
+            "ad-maven.com",
+            "onclickads.net",
+            "adcash.com",
+            "mgid.com",
+            "revcontent.com",
+            "media.net",
+            "luugy.com"
+        )
+
+        return blockedAdHosts.any { blockedHost ->
+            host == blockedHost || host.endsWith(".$blockedHost")
+        }
     }
 
     private fun showBlockedMessage() {
@@ -169,7 +201,8 @@ class MainActivity : Activity() {
         val choices = arrayOf(
             "Dida Live 1 — XCinema TV",
             "Dida Live 2 — Xendan Sport (بالعربي)",
-            "Dida Live 3 — Tounsify Sports"
+            "Dida Live 3 — Tounsify Sports",
+            "Dida Live 4 — Sir TV"
         )
 
         AlertDialog.Builder(this)
@@ -179,6 +212,7 @@ class MainActivity : Activity() {
                     0 -> openSection(liveOneUrl)
                     1 -> openSection(liveTwoArabicUrl)
                     2 -> openSection(tounsifySportsUrl)
+                    3 -> openSection(sirTvUrl)
                 }
             }
             .setNegativeButton("إلغاء", null)
@@ -193,14 +227,14 @@ class MainActivity : Activity() {
             useWideViewPort = true
             loadWithOverviewMode = true
 
-            javaScriptCanOpenWindowsAutomatically = true
+            javaScriptCanOpenWindowsAutomatically = false
             setSupportMultipleWindows(true)
 
             mediaPlaybackRequiresUserGesture = false
             mixedContentMode =
                 WebSettings.MIXED_CONTENT_COMPATIBILITY_MODE
 
-            allowFileAccess = true
+            allowFileAccess = false
             allowContentAccess = true
         }
 
@@ -209,7 +243,7 @@ class MainActivity : Activity() {
 
         CookieManager.getInstance().setAcceptCookie(true)
         CookieManager.getInstance()
-            .setAcceptThirdPartyCookies(view, true)
+            .setAcceptThirdPartyCookies(view, false)
     }
 
     private fun createWebViewClient(): WebViewClient {
