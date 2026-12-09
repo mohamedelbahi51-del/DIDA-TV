@@ -85,14 +85,8 @@ class MainActivity : Activity() {
     private val showsUrl = "https://laroza1.homes/home.24"
 
     private val liveOneUrl = "https://xcinematv.com/"
+    private val beinMatchUrl = "https://hdbeinmatch.com/"
     private val tounsifySportsUrl = "https://tounsify.com/ar/livetv"
-
-    private val liveTwoOriginalUrl =
-        "https://www.xendan.org/Sport/babetakan?babet=26&title=%DB%8C%D8%A7%D8%B1%DB%8C%20%DA%95%D8%A7%D8%B3%D8%AA%DB%95%D9%88%D8%AE%DB%86"
-
-    private val liveTwoArabicUrl =
-        "https://translate.google.com/translate?sl=auto&tl=ar&u=" +
-                Uri.encode(liveTwoOriginalUrl)
 
     private val alwanSportsUrl = "https://alwanlive.stream/"
 
@@ -200,7 +194,7 @@ class MainActivity : Activity() {
     private fun showLiveChoices() {
         val choices = arrayOf(
             "Dida Live 1 — XCinema TV",
-            "Dida Live 2 — Xendan Sport (بالعربي)",
+            "Dida Live 2 — Bein Match",
             "Dida Live 3 — Tounsify Sports",
             "Dida Live 4 — Sir TV"
         )
@@ -210,7 +204,7 @@ class MainActivity : Activity() {
             .setItems(choices) { _, selected ->
                 when (selected) {
                     0 -> openSection(liveOneUrl)
-                    1 -> openSection(liveTwoArabicUrl)
+                    1 -> openSection(beinMatchUrl)
                     2 -> openSection(tounsifySportsUrl)
                     3 -> openSection(sirTvUrl)
                 }
