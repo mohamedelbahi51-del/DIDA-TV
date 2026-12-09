@@ -40,6 +40,7 @@ class MainActivity : Activity() {
     private lateinit var rootContainer: FrameLayout
 
     private var popupWebView: WebView? = null
+    private var currentSectionUrl: String = ""
 
     private var fullscreenView: View? = null
     private var fullscreenCallback: WebChromeClient.CustomViewCallback? = null
@@ -129,6 +130,25 @@ class MainActivity : Activity() {
 
         val host = Uri.parse(url).host?.lowercase() ?: return false
 
+        // These three domains were identified by the user as unwanted ad sources.
+        val requestedBlockedHosts = listOf(
+            "luugy.com",
+            "tmll7.com",
+            "trustedroutepilot.com"
+        )
+
+        fun matchesDomain(domain: String): Boolean {
+            return host == domain || host.endsWith(".$domain")
+        }
+
+        // Always block the three identified ad domains, including their subdomains.
+        if (requestedBlockedHosts.any { matchesDomain(it) }) return true
+
+        // Bein Match uses additional player scripts and media endpoints.
+        // On this site, keep the filter limited to the three confirmed ad domains
+        // so the generic ad filter does not accidentally block the video player.
+        if (currentSectionUrl == beinMatchUrl) return false
+
         val blockedAdHosts = listOf(
             "doubleclick.net",
             "googlesyndication.com",
@@ -152,13 +172,10 @@ class MainActivity : Activity() {
             "adcash.com",
             "mgid.com",
             "revcontent.com",
-            "media.net",
-            "luugy.com"
+            "media.net"
         )
 
-        return blockedAdHosts.any { blockedHost ->
-            host == blockedHost || host.endsWith(".$blockedHost")
-        }
+        return blockedAdHosts.any { matchesDomain(it) }
     }
 
     private fun showBlockedMessage() {
@@ -171,6 +188,26 @@ class MainActivity : Activity() {
 
     private fun openSection(url: String) {
         closePopupWebView()
+
+        currentSectionUrl = url
+
+        val isBeinMatch = url == beinMatchUrl
+        CookieManager.getInstance().setAcceptCookie(true)
+        CookieManager.getInstance().setAcceptThirdPartyCookies(
+            webView,
+            isBeinMatch
+        )
+
+        webView.settings.apply {
+            mixedContentMode = if (isBeinMatch) {
+                WebSettings.MIXED_CONTENT_ALWAYS_ALLOW
+            } else {
+                WebSettings.MIXED_CONTENT_COMPATIBILITY_MODE
+            }
+            javaScriptCanOpenWindowsAutomatically = isBeinMatch
+            setSupportMultipleWindows(true)
+            mediaPlaybackRequiresUserGesture = false
+        }
 
         homeScreen.visibility = View.GONE
         webView.visibility = View.VISIBLE
@@ -237,7 +274,7 @@ class MainActivity : Activity() {
 
         CookieManager.getInstance().setAcceptCookie(true)
         CookieManager.getInstance()
-            .setAcceptThirdPartyCookies(view, false)
+            .setAcceptThirdPartyCookies(view, currentSectionUrl == beinMatchUrl)
     }
 
     private fun createWebViewClient(): WebViewClient {
@@ -314,6 +351,16 @@ class MainActivity : Activity() {
         val popup = WebView(this)
 
         configureWebView(popup)
+        CookieManager.getInstance().setAcceptThirdPartyCookies(
+            popup,
+            currentSectionUrl == beinMatchUrl
+        )
+        if (currentSectionUrl == beinMatchUrl) {
+            popup.settings.mixedContentMode =
+                WebSettings.MIXED_CONTENT_ALWAYS_ALLOW
+            popup.settings.javaScriptCanOpenWindowsAutomatically = true
+            popup.settings.mediaPlaybackRequiresUserGesture = false
+        }
         popup.webViewClient = createWebViewClient()
         popup.webChromeClient = webView.webChromeClient
         popup.setBackgroundColor(Color.BLACK)
