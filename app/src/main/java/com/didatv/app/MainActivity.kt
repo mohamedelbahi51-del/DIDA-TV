@@ -44,7 +44,9 @@ class MainActivity : Activity() {
     private var currentSectionUrl = ""
 
     private var fullscreenView: View? = null
-    private var fullscreenCallback: WebChromeClient.CustomViewCallback? = null
+    private var fullscreenOwner: WebView? = null
+    private var fullscreenCallback:
+        WebChromeClient.CustomViewCallback? = null
     private var fullscreenContainer: FrameLayout? = null
     private var previousSystemUiVisibility = 0
     private var isFullscreen = false
@@ -223,8 +225,8 @@ class MainActivity : Activity() {
 
         view.setBackgroundColor(Color.BLACK)
 
-        // Hardware rendering for video playback.
-        view.setLayerType(View.LAYER_TYPE_HARDWARE, null)
+        // Keep the normal hardware acceleration setting.
+        // Do not force a separate hardware layer on the WebView.
 
         view.isFocusable = true
         view.isFocusableInTouchMode = true
@@ -379,6 +381,7 @@ class MainActivity : Activity() {
     // =========================
 
     private fun showFullscreen(
+        owner: WebView?,
         view: View,
         callback: WebChromeClient.CustomViewCallback
     ) {
@@ -388,11 +391,13 @@ class MainActivity : Activity() {
             return
         }
 
-        fullscreenView = view
-        fullscreenCallback = callback
-
         previousSystemUiVisibility =
             window.decorView.systemUiVisibility
+
+        // Important:
+        // A video custom view may already belong to another parent.
+        // Detach it before adding it to the fullscreen container.
+        (view.parent as? ViewGroup)?.removeView(view)
 
         val container = FrameLayout(this).apply {
             setBackgroundColor(Color.BLACK)
@@ -401,11 +406,15 @@ class MainActivity : Activity() {
                 view,
                 FrameLayout.LayoutParams(
                     FrameLayout.LayoutParams.MATCH_PARENT,
-                    FrameLayout.LayoutParams.MATCH_PARENT
+                    FrameLayout.LayoutParams.MATCH_PARENT,
+                    Gravity.CENTER
                 )
             )
         }
 
+        fullscreenView = view
+        fullscreenOwner = owner
+        fullscreenCallback = callback
         fullscreenContainer = container
 
         val decorView = window.decorView as ViewGroup
@@ -433,23 +442,26 @@ class MainActivity : Activity() {
             )
 
         isFullscreen = true
+
+        container.requestFocus()
     }
 
     private fun exitFullscreen() {
 
         if (fullscreenView == null) return
 
-        val decorView = window.decorView as ViewGroup
-
-        fullscreenContainer?.let {
-            decorView.removeView(it)
-        }
+        val container = fullscreenContainer
+        val callback = fullscreenCallback
+        val owner = fullscreenOwner
 
         fullscreenContainer = null
         fullscreenView = null
-
-        val callback = fullscreenCallback
         fullscreenCallback = null
+        fullscreenOwner = null
+
+        container?.let {
+            (it.parent as? ViewGroup)?.removeView(it)
+        }
 
         window.clearFlags(
             WindowManager.LayoutParams.FLAG_FULLSCREEN
@@ -461,10 +473,20 @@ class MainActivity : Activity() {
         isFullscreen = false
 
         callback?.onCustomViewHidden()
+
+        // Restore focus to the WebView that opened the player.
+        if (owner != null && owner.parent != null) {
+            owner.requestFocus()
+        } else if (
+            ::webView.isInitialized &&
+            webView.parent != null
+        ) {
+            webView.requestFocus()
+        }
     }
 
     // =========================
-    // INDEPENDENT CHROME CLIENT
+    // CHROME CLIENT
     // =========================
 
     private fun createWebChromeClient(): WebChromeClient {
@@ -475,7 +497,11 @@ class MainActivity : Activity() {
                 view: View,
                 callback: CustomViewCallback
             ) {
-                showFullscreen(view, callback)
+                showFullscreen(
+                    null,
+                    view,
+                    callback
+                )
             }
 
             @Suppress("DEPRECATION")
@@ -484,7 +510,11 @@ class MainActivity : Activity() {
                 requestedOrientation: Int,
                 callback: CustomViewCallback
             ) {
-                showFullscreen(view, callback)
+                showFullscreen(
+                    null,
+                    view,
+                    callback
+                )
             }
 
             override fun onHideCustomView() {
@@ -502,7 +532,6 @@ class MainActivity : Activity() {
                     return false
                 }
 
-                // Avoid destroying the existing player window.
                 if (popupWebView != null) {
                     closePopupWebView()
                 }
@@ -517,10 +546,13 @@ class MainActivity : Activity() {
                     return false
                 }
 
+                // FIX:
+                // Attach the popup to the screen BEFORE sending
+                // the WebViewTransport message.
+                showPopupWebView(popup)
+
                 transport.webView = popup
                 resultMsg.sendToTarget()
-
-                showPopupWebView(popup)
 
                 return true
             }
@@ -531,7 +563,12 @@ class MainActivity : Activity() {
                     closePopupWebView()
                 }
 
-                webView.requestFocus()
+                if (
+                    ::webView.isInitialized &&
+                    webView.parent != null
+                ) {
+                    webView.requestFocus()
+                }
             }
         }
     }
@@ -567,9 +604,7 @@ class MainActivity : Activity() {
 
         popup.webViewClient = createWebViewClient()
 
-        // IMPORTANT:
-        // Give the popup its own ChromeClient.
-        // Do not reuse the main WebView ChromeClient.
+        // Independent ChromeClient for the popup player.
         popup.webChromeClient = createWebChromeClient()
 
         popup.setBackgroundColor(Color.BLACK)
@@ -581,34 +616,44 @@ class MainActivity : Activity() {
 
         popupWebView = popup
 
-        rootContainer.addView(
-            popup,
-            FrameLayout.LayoutParams(
-                FrameLayout.LayoutParams.MATCH_PARENT,
-                FrameLayout.LayoutParams.MATCH_PARENT
+        // Add the popup to the activity before navigation starts.
+        if (popup.parent == null) {
+            rootContainer.addView(
+                popup,
+                FrameLayout.LayoutParams(
+                    FrameLayout.LayoutParams.MATCH_PARENT,
+                    FrameLayout.LayoutParams.MATCH_PARENT
+                )
             )
-        )
+        }
 
         popup.bringToFront()
+        popup.isFocusable = true
+        popup.isFocusableInTouchMode = true
         popup.requestFocus()
     }
 
     private fun closePopupWebView() {
 
-        popupWebView?.let { popup ->
+        val popup = popupWebView ?: return
 
-            if (fullscreenView != null) {
-                exitFullscreen()
-            }
-
-            (popup.parent as? ViewGroup)?.removeView(popup)
-
-            popup.stopLoading()
-            popup.loadUrl("about:blank")
-            popup.destroy()
+        if (fullscreenOwner === popup && fullscreenView != null) {
+            exitFullscreen()
         }
 
         popupWebView = null
+
+        (popup.parent as? ViewGroup)?.removeView(popup)
+
+        try {
+            popup.stopLoading()
+            popup.loadUrl("about:blank")
+            popup.webChromeClient = null
+            popup.webViewClient = WebViewClient()
+            popup.destroy()
+        } catch (_: Exception) {
+            // Ignore cleanup errors during popup destruction.
+        }
     }
 
     // =========================
@@ -621,7 +666,6 @@ class MainActivity : Activity() {
         window.statusBarColor = Color.rgb(5, 10, 22)
         window.navigationBarColor = Color.rgb(5, 10, 22)
 
-        // Enable hardware acceleration for video.
         window.setFlags(
             WindowManager.LayoutParams.FLAG_HARDWARE_ACCELERATED,
             WindowManager.LayoutParams.FLAG_HARDWARE_ACCELERATED
