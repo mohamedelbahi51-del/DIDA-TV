@@ -4,6 +4,7 @@ package com.didatv.app
 import android.app.Activity
 import android.app.AlertDialog
 import android.content.Intent
+import android.content.res.Configuration
 import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
@@ -40,7 +41,6 @@ class MainActivity : Activity() {
     private lateinit var rootContainer: FrameLayout
 
     private var popupWebView: WebView? = null
-
     private var currentSectionUrl = ""
 
     private var fullscreenView: View? = null
@@ -85,11 +85,87 @@ class MainActivity : Activity() {
         })();
     """.trimIndent()
 
+    // تغيير اسم الموقع داخل صفحات Syria Live قدر الإمكان.
+    private val siteBrandingScript = """
+        (function () {
+          function replaceBranding() {
+            var patterns = [
+              [/Syria\s*Live/gi, "Dida Live"],
+              [/Watch\s*Syria/gi, "Dida Live"],
+              [/سوريا\s*لايف/g, "Dida Live"]
+            ];
+
+            function replaceValue(value) {
+              patterns.forEach(function (pattern) {
+                value = value.replace(pattern[0], pattern[1]);
+              });
+              return value;
+            }
+
+            function walk(node) {
+              if (node.nodeType === Node.TEXT_NODE) {
+                var oldValue = node.nodeValue || "";
+                var newValue = replaceValue(oldValue);
+                if (newValue !== oldValue) node.nodeValue = newValue;
+                return;
+              }
+
+              if (node.nodeType !== Node.ELEMENT_NODE) return;
+
+              if (/^(SCRIPT|STYLE|NOSCRIPT|TEXTAREA|INPUT)$/i.test(node.tagName)) {
+                return;
+              }
+
+              Array.prototype.slice.call(node.childNodes).forEach(walk);
+
+              ["title", "aria-label", "alt"].forEach(function (attribute) {
+                var oldValue = node.getAttribute(attribute);
+                if (!oldValue) return;
+
+                var newValue = replaceValue(oldValue);
+                if (newValue !== oldValue) {
+                  node.setAttribute(attribute, newValue);
+                }
+              });
+            }
+
+            walk(document.body || document.documentElement);
+
+            if (document.title) {
+              var newTitle = replaceValue(document.title);
+              if (newTitle !== document.title) {
+                document.title = newTitle;
+              }
+            }
+          }
+
+          replaceBranding();
+
+          if (!window.__didaBrandingObserver) {
+            window.__didaBrandingObserver = new MutationObserver(function () {
+              if (window.__didaBrandingRunning) return;
+
+              window.__didaBrandingRunning = true;
+              try {
+                replaceBranding();
+              } finally {
+                window.__didaBrandingRunning = false;
+              }
+            });
+
+            window.__didaBrandingObserver.observe(
+              document.documentElement,
+              { childList: true, subtree: true, characterData: true }
+            );
+          }
+        })();
+    """.trimIndent()
+
     private val moviesUrl = "https://a.qfilm.tv/"
     private val showsUrl = "https://laroza1.homes/home.24"
 
     private val liveOneUrl = "https://xcinematv.com/"
-    private val beinMatchUrl = "https://hdbeinmatch.com/"
+    private val syriaLiveUrl = "https://watchsyria.live/"
     private val tounsifySportsUrl = "https://tounsify.com/ar/livetv"
     private val alwanSportsUrl = "https://alwanlive.stream/"
     private val sirTvUrl = "https://siirtv.rest/"
@@ -147,9 +223,9 @@ class MainActivity : Activity() {
             return true
         }
 
-        // Keep BEIN Match video resources working.
-        // Only the three confirmed ad domains are blocked here.
-        if (currentSectionUrl == beinMatchUrl) {
+        // نسمح بموارد الفيديو في Syria Live.
+        // مع استمرار حظر النطاقات الثلاثة المحددة بالأعلى.
+        if (currentSectionUrl == syriaLiveUrl) {
             return false
         }
 
@@ -225,9 +301,6 @@ class MainActivity : Activity() {
 
         view.setBackgroundColor(Color.BLACK)
 
-        // Keep the normal hardware acceleration setting.
-        // Do not force a separate hardware layer on the WebView.
-
         view.isFocusable = true
         view.isFocusableInTouchMode = true
 
@@ -277,7 +350,6 @@ class MainActivity : Activity() {
         }
 
         currentSectionUrl = ""
-
         homeScreen.visibility = View.VISIBLE
     }
 
@@ -285,7 +357,7 @@ class MainActivity : Activity() {
 
         val choices = arrayOf(
             "Dida Live 1 — XCinema TV",
-            "Dida Live 2 — Bein Match",
+            "Dida Live 2 — Syria Live",
             "Dida Live 3 — Tounsify Sports",
             "Dida Live 4 — Sir TV"
         )
@@ -295,7 +367,7 @@ class MainActivity : Activity() {
             .setItems(choices) { _, selected ->
                 when (selected) {
                     0 -> openSection(liveOneUrl)
-                    1 -> openSection(beinMatchUrl)
+                    1 -> openSection(syriaLiveUrl)
                     2 -> openSection(tounsifySportsUrl)
                     3 -> openSection(sirTvUrl)
                 }
@@ -322,6 +394,13 @@ class MainActivity : Activity() {
                     tvRemoteScript,
                     null
                 )
+
+                if (
+                    currentSectionUrl == syriaLiveUrl ||
+                    url?.contains("watchsyria.live", ignoreCase = true) == true
+                ) {
+                    view?.evaluateJavascript(siteBrandingScript, null)
+                }
             }
 
             override fun shouldOverrideUrlLoading(
@@ -394,9 +473,6 @@ class MainActivity : Activity() {
         previousSystemUiVisibility =
             window.decorView.systemUiVisibility
 
-        // Important:
-        // A video custom view may already belong to another parent.
-        // Detach it before adding it to the fullscreen container.
         (view.parent as? ViewGroup)?.removeView(view)
 
         val container = FrameLayout(this).apply {
@@ -442,7 +518,6 @@ class MainActivity : Activity() {
             )
 
         isFullscreen = true
-
         container.requestFocus()
     }
 
@@ -474,7 +549,6 @@ class MainActivity : Activity() {
 
         callback?.onCustomViewHidden()
 
-        // Restore focus to the WebView that opened the player.
         if (owner != null && owner.parent != null) {
             owner.requestFocus()
         } else if (
@@ -546,9 +620,6 @@ class MainActivity : Activity() {
                     return false
                 }
 
-                // FIX:
-                // Attach the popup to the screen BEFORE sending
-                // the WebViewTransport message.
                 showPopupWebView(popup)
 
                 transport.webView = popup
@@ -603,8 +674,6 @@ class MainActivity : Activity() {
         }
 
         popup.webViewClient = createWebViewClient()
-
-        // Independent ChromeClient for the popup player.
         popup.webChromeClient = createWebChromeClient()
 
         popup.setBackgroundColor(Color.BLACK)
@@ -616,7 +685,6 @@ class MainActivity : Activity() {
 
         popupWebView = popup
 
-        // Add the popup to the activity before navigation starts.
         if (popup.parent == null) {
             rootContainer.addView(
                 popup,
@@ -676,7 +744,6 @@ class MainActivity : Activity() {
         }
 
         homeScreen = FrameLayout(this).apply {
-
             background = GradientDrawable(
                 GradientDrawable.Orientation.TL_BR,
                 intArrayOf(
@@ -862,13 +929,9 @@ class MainActivity : Activity() {
         updateVpnButton()
 
         webView = WebView(this).apply {
-
             visibility = View.GONE
-
             configureWebView(this)
-
             webChromeClient = createWebChromeClient()
-
             webViewClient = createWebViewClient()
         }
 
@@ -919,6 +982,22 @@ class MainActivity : Activity() {
         vpnButton.nextFocusDownId = moviesButton.id
 
         moviesButton.requestFocus()
+    }
+
+    // منع إعادة إنشاء Activity عند تدوير الجهاز.
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
+
+        if (::rootContainer.isInitialized) {
+            rootContainer.requestLayout()
+        }
+
+        if (::webView.isInitialized) {
+            webView.requestLayout()
+        }
+
+        popupWebView?.requestLayout()
+        fullscreenContainer?.requestLayout()
     }
 
     // =========================
@@ -1021,7 +1100,6 @@ class MainActivity : Activity() {
     ): GradientDrawable {
 
         return GradientDrawable().apply {
-
             shape = GradientDrawable.RECTANGLE
             cornerRadius = dp(16).toFloat()
 
@@ -1065,7 +1143,6 @@ class MainActivity : Activity() {
         }
 
         vpnButton.background = GradientDrawable().apply {
-
             shape = GradientDrawable.OVAL
             setColor(fillColor)
 
@@ -1086,13 +1163,11 @@ class MainActivity : Activity() {
 
         if (vpnConnected) {
             disconnectVpn()
-
         } else if (
             vpnConfigFile.exists() &&
             vpnConfigFile.length() > 0L
         ) {
             requestVpnPermissionAndConnect()
-
         } else {
             chooseWireGuardConfig()
         }
@@ -1111,7 +1186,6 @@ class MainActivity : Activity() {
                 configPickerRequest
             )
         } catch (_: Exception) {
-
             Toast.makeText(
                 this,
                 "تعذر فتح اختيار الملفات",
@@ -1125,12 +1199,10 @@ class MainActivity : Activity() {
         val prepareIntent = VpnService.prepare(this)
 
         if (prepareIntent != null) {
-
             startActivityForResult(
                 prepareIntent,
                 vpnPermissionRequest
             )
-
         } else {
             connectVpn()
         }
@@ -1149,9 +1221,7 @@ class MainActivity : Activity() {
         updateVpnButton()
 
         Thread {
-
             try {
-
                 val config = vpnConfigFile.inputStream().use { input ->
                     Config.parse(input)
                 }
@@ -1168,10 +1238,8 @@ class MainActivity : Activity() {
                 )
 
                 runOnUiThread {
-
                     vpnConnected = true
                     vpnBusy = false
-
                     updateVpnButton()
 
                     Toast.makeText(
@@ -1182,12 +1250,9 @@ class MainActivity : Activity() {
                 }
 
             } catch (e: Exception) {
-
                 runOnUiThread {
-
                     vpnConnected = false
                     vpnBusy = false
-
                     updateVpnButton()
 
                     Toast.makeText(
@@ -1197,7 +1262,6 @@ class MainActivity : Activity() {
                     ).show()
                 }
             }
-
         }.start()
     }
 
@@ -1209,9 +1273,7 @@ class MainActivity : Activity() {
         updateVpnButton()
 
         Thread {
-
             try {
-
                 val backend = wireGuardBackend
                     ?: GoBackend(applicationContext).also {
                         wireGuardBackend = it
@@ -1224,10 +1286,8 @@ class MainActivity : Activity() {
                 )
 
                 runOnUiThread {
-
                     vpnConnected = false
                     vpnBusy = false
-
                     updateVpnButton()
 
                     Toast.makeText(
@@ -1238,9 +1298,7 @@ class MainActivity : Activity() {
                 }
 
             } catch (e: Exception) {
-
                 runOnUiThread {
-
                     vpnBusy = false
                     updateVpnButton()
 
@@ -1251,7 +1309,6 @@ class MainActivity : Activity() {
                     ).show()
                 }
             }
-
         }.start()
     }
 
@@ -1261,7 +1318,6 @@ class MainActivity : Activity() {
         resultCode: Int,
         data: Intent?
     ) {
-
         super.onActivityResult(
             requestCode,
             resultCode,
@@ -1275,14 +1331,12 @@ class MainActivity : Activity() {
             val selectedUri = data?.data ?: return
 
             try {
-
                 val bytes = contentResolver
                     .openInputStream(selectedUri)
                     ?.use { it.readBytes() }
                     ?: throw IllegalStateException("تعذر قراءة الملف")
 
                 Config.parse(ByteArrayInputStream(bytes))
-
                 vpnConfigFile.writeBytes(bytes)
 
                 Toast.makeText(
@@ -1294,7 +1348,6 @@ class MainActivity : Activity() {
                 requestVpnPermissionAndConnect()
 
             } catch (e: Exception) {
-
                 Toast.makeText(
                     this,
                     "ملف WireGuard غير صالح أو تعذرت قراءته: ${e.message ?: ""}",
@@ -1306,9 +1359,7 @@ class MainActivity : Activity() {
 
             if (resultCode == RESULT_OK) {
                 connectVpn()
-
             } else {
-
                 Toast.makeText(
                     this,
                     "لازم توافق على طلب اتصال VPN لتشغيله",
@@ -1331,15 +1382,12 @@ class MainActivity : Activity() {
         }
 
         popupWebView?.let { popup ->
-
             if (popup.canGoBack()) {
                 popup.goBack()
-
             } else {
                 closePopupWebView()
                 webView.requestFocus()
             }
-
             return
         }
 
@@ -1347,14 +1395,11 @@ class MainActivity : Activity() {
             ::webView.isInitialized &&
             webView.visibility == View.VISIBLE
         ) {
-
             if (webView.canGoBack()) {
                 webView.goBack()
-
             } else {
                 showHome()
             }
-
         } else {
             super.onBackPressed()
         }
