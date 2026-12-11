@@ -88,7 +88,7 @@ class MainActivity : Activity() {
     private val showsUrl = "https://laroza1.homes/home.24"
 
     private val liveOneUrl = "https://xcinematv.com/"
-    private val beinMatchUrl = "https://beinmatch.uk/kooora"
+    private val starWorldUrl = "https://star-world.xyz/"
     private val tounsifySportsUrl = "https://tounsify.com/ar/livetv"
     private val alwanSportsUrl = "https://alwanlive.stream/"
     private val sirTvUrl = "https://siirtv.rest/"
@@ -274,7 +274,7 @@ class MainActivity : Activity() {
 
         val choices = arrayOf(
             "Dida Live 1 — XCinema TV",
-            "Dida Live 2 — Bein Match",
+            "Dida Live 2 — Star World",
             "Dida Live 3 — Tounsify Sports",
             "Dida Live 4 — Sir TV"
         )
@@ -284,7 +284,7 @@ class MainActivity : Activity() {
             .setItems(choices) { _, selected ->
                 when (selected) {
                     0 -> openSection(liveOneUrl)
-                    1 -> openSection(beinMatchUrl)
+                    1 -> openSection(starWorldUrl)
                     2 -> openSection(tounsifySportsUrl)
                     3 -> openSection(sirTvUrl)
                 }
