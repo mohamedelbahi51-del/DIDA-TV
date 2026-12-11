@@ -45,8 +45,7 @@ class MainActivity : Activity() {
 
     private var fullscreenView: View? = null
     private var fullscreenOwner: WebView? = null
-    private var fullscreenCallback:
-        WebChromeClient.CustomViewCallback? = null
+    private var fullscreenCallback: WebChromeClient.CustomViewCallback? = null
     private var fullscreenContainer: FrameLayout? = null
     private var previousSystemUiVisibility = 0
     private var isFullscreen = false
@@ -85,87 +84,11 @@ class MainActivity : Activity() {
         })();
     """.trimIndent()
 
-    // تغيير اسم الموقع داخل صفحات Syria Live قدر الإمكان.
-    private val siteBrandingScript = """
-        (function () {
-          function replaceBranding() {
-            var patterns = [
-              [/Syria\s*Live/gi, "Dida Live"],
-              [/Watch\s*Syria/gi, "Dida Live"],
-              [/سوريا\s*لايف/g, "Dida Live"]
-            ];
-
-            function replaceValue(value) {
-              patterns.forEach(function (pattern) {
-                value = value.replace(pattern[0], pattern[1]);
-              });
-              return value;
-            }
-
-            function walk(node) {
-              if (node.nodeType === Node.TEXT_NODE) {
-                var oldValue = node.nodeValue || "";
-                var newValue = replaceValue(oldValue);
-                if (newValue !== oldValue) node.nodeValue = newValue;
-                return;
-              }
-
-              if (node.nodeType !== Node.ELEMENT_NODE) return;
-
-              if (/^(SCRIPT|STYLE|NOSCRIPT|TEXTAREA|INPUT)$/i.test(node.tagName)) {
-                return;
-              }
-
-              Array.prototype.slice.call(node.childNodes).forEach(walk);
-
-              ["title", "aria-label", "alt"].forEach(function (attribute) {
-                var oldValue = node.getAttribute(attribute);
-                if (!oldValue) return;
-
-                var newValue = replaceValue(oldValue);
-                if (newValue !== oldValue) {
-                  node.setAttribute(attribute, newValue);
-                }
-              });
-            }
-
-            walk(document.body || document.documentElement);
-
-            if (document.title) {
-              var newTitle = replaceValue(document.title);
-              if (newTitle !== document.title) {
-                document.title = newTitle;
-              }
-            }
-          }
-
-          replaceBranding();
-
-          if (!window.__didaBrandingObserver) {
-            window.__didaBrandingObserver = new MutationObserver(function () {
-              if (window.__didaBrandingRunning) return;
-
-              window.__didaBrandingRunning = true;
-              try {
-                replaceBranding();
-              } finally {
-                window.__didaBrandingRunning = false;
-              }
-            });
-
-            window.__didaBrandingObserver.observe(
-              document.documentElement,
-              { childList: true, subtree: true, characterData: true }
-            );
-          }
-        })();
-    """.trimIndent()
-
     private val moviesUrl = "https://a.qfilm.tv/"
     private val showsUrl = "https://laroza1.homes/home.24"
 
     private val liveOneUrl = "https://xcinematv.com/"
-    private val syriaLiveUrl = "https://watchsyria.live/"
+    private val beinMatchUrl = "https://beinmatch.uk/kooora"
     private val tounsifySportsUrl = "https://tounsify.com/ar/livetv"
     private val alwanSportsUrl = "https://alwanlive.stream/"
     private val sirTvUrl = "https://siirtv.rest/"
@@ -221,12 +144,6 @@ class MainActivity : Activity() {
 
         if (requestedBlockedHosts.any { matchesDomain(it) }) {
             return true
-        }
-
-        // نسمح بموارد الفيديو في Syria Live.
-        // مع استمرار حظر النطاقات الثلاثة المحددة بالأعلى.
-        if (currentSectionUrl == syriaLiveUrl) {
-            return false
         }
 
         val blockedAdHosts = listOf(
@@ -357,7 +274,7 @@ class MainActivity : Activity() {
 
         val choices = arrayOf(
             "Dida Live 1 — XCinema TV",
-            "Dida Live 2 — Syria Live",
+            "Dida Live 2 — Bein Match",
             "Dida Live 3 — Tounsify Sports",
             "Dida Live 4 — Sir TV"
         )
@@ -367,7 +284,7 @@ class MainActivity : Activity() {
             .setItems(choices) { _, selected ->
                 when (selected) {
                     0 -> openSection(liveOneUrl)
-                    1 -> openSection(syriaLiveUrl)
+                    1 -> openSection(beinMatchUrl)
                     2 -> openSection(tounsifySportsUrl)
                     3 -> openSection(sirTvUrl)
                 }
@@ -390,17 +307,7 @@ class MainActivity : Activity() {
             ) {
                 super.onPageFinished(view, url)
 
-                view?.evaluateJavascript(
-                    tvRemoteScript,
-                    null
-                )
-
-                if (
-                    currentSectionUrl == syriaLiveUrl ||
-                    url?.contains("watchsyria.live", ignoreCase = true) == true
-                ) {
-                    view?.evaluateJavascript(siteBrandingScript, null)
-                }
+                view?.evaluateJavascript(tvRemoteScript, null)
             }
 
             override fun shouldOverrideUrlLoading(
@@ -503,9 +410,7 @@ class MainActivity : Activity() {
             )
         )
 
-        window.addFlags(
-            WindowManager.LayoutParams.FLAG_FULLSCREEN
-        )
+        window.addFlags(WindowManager.LayoutParams.FLAG_FULLSCREEN)
 
         window.decorView.systemUiVisibility =
             (
@@ -538,9 +443,7 @@ class MainActivity : Activity() {
             (it.parent as? ViewGroup)?.removeView(it)
         }
 
-        window.clearFlags(
-            WindowManager.LayoutParams.FLAG_FULLSCREEN
-        )
+        window.clearFlags(WindowManager.LayoutParams.FLAG_FULLSCREEN)
 
         window.decorView.systemUiVisibility =
             previousSystemUiVisibility
@@ -571,11 +474,7 @@ class MainActivity : Activity() {
                 view: View,
                 callback: CustomViewCallback
             ) {
-                showFullscreen(
-                    null,
-                    view,
-                    callback
-                )
+                showFullscreen(null, view, callback)
             }
 
             @Suppress("DEPRECATION")
@@ -584,11 +483,7 @@ class MainActivity : Activity() {
                 requestedOrientation: Int,
                 callback: CustomViewCallback
             ) {
-                showFullscreen(
-                    null,
-                    view,
-                    callback
-                )
+                showFullscreen(null, view, callback)
             }
 
             override fun onHideCustomView() {
@@ -769,10 +664,7 @@ class MainActivity : Activity() {
             text = "DIDA TV"
             textSize = 34f
             setTextColor(Color.rgb(65, 220, 245))
-            typeface = Typeface.create(
-                "sans-serif-black",
-                Typeface.BOLD
-            )
+            typeface = Typeface.create("sans-serif-black", Typeface.BOLD)
             gravity = Gravity.CENTER
             letterSpacing = 0.10f
         }
@@ -984,7 +876,6 @@ class MainActivity : Activity() {
         moviesButton.requestFocus()
     }
 
-    // منع إعادة إنشاء Activity عند تدوير الجهاز.
     override fun onConfigurationChanged(newConfig: Configuration) {
         super.onConfigurationChanged(newConfig)
 
@@ -1042,10 +933,7 @@ class MainActivity : Activity() {
             text = titleText
             textSize = 19f
             setTextColor(Color.WHITE)
-            typeface = Typeface.create(
-                "sans-serif",
-                Typeface.BOLD
-            )
+            typeface = Typeface.create("sans-serif", Typeface.BOLD)
             gravity = Gravity.CENTER_VERTICAL
             includeFontPadding = true
         }
@@ -1181,10 +1069,7 @@ class MainActivity : Activity() {
         }
 
         try {
-            startActivityForResult(
-                intent,
-                configPickerRequest
-            )
+            startActivityForResult(intent, configPickerRequest)
         } catch (_: Exception) {
             Toast.makeText(
                 this,
@@ -1199,10 +1084,7 @@ class MainActivity : Activity() {
         val prepareIntent = VpnService.prepare(this)
 
         if (prepareIntent != null) {
-            startActivityForResult(
-                prepareIntent,
-                vpnPermissionRequest
-            )
+            startActivityForResult(prepareIntent, vpnPermissionRequest)
         } else {
             connectVpn()
         }
@@ -1318,11 +1200,7 @@ class MainActivity : Activity() {
         resultCode: Int,
         data: Intent?
     ) {
-        super.onActivityResult(
-            requestCode,
-            resultCode,
-            data
-        )
+        super.onActivityResult(requestCode, resultCode, data)
 
         if (requestCode == configPickerRequest) {
 
