@@ -87,9 +87,12 @@ class MainActivity : Activity() {
     private val moviesUrl = "https://a.qfilm.tv/"
     private val showsUrl = "https://laroza1.homes/home.24"
 
-    private val liveOneUrl = "https://xcinematv.com/"
-    private val starWorldUrl = "https://star-world.xyz/"
-    private val tounsifySportsUrl = "https://tounsify.com/ar/livetv"
+    // DIDA LIVE - NEW WEBSITES
+    private val yallaShootUrl = "https://shootyalla.tv/"
+    private val yallaLiveUrl = "https://yalla-live.gg/"
+    private val yallaShootMatchUrl = "https://yallashootmatch.com/"
+
+    // EXISTING LIVE WEBSITES
     private val alwanSportsUrl = "https://alwanlive.stream/"
     private val sirTvUrl = "https://siirtv.rest/"
 
@@ -270,22 +273,26 @@ class MainActivity : Activity() {
         homeScreen.visibility = View.VISIBLE
     }
 
+    // =========================
+    // DIDA LIVE CHOICES
+    // =========================
+
     private fun showLiveChoices() {
 
         val choices = arrayOf(
-            "Dida Live 1 — XCinema TV",
-            "Dida Live 2 — Star World",
-            "Dida Live 3 — Tounsify Sports",
-            "Dida Live 4 — Sir TV"
+            "🏆  Yalla Shoot",
+            "📡  Yalla Live",
+            "📺  Yalla Shoot Match",
+            "⚽  Sir TV"
         )
 
         AlertDialog.Builder(this)
             .setTitle("Dida Live")
             .setItems(choices) { _, selected ->
                 when (selected) {
-                    0 -> openSection(liveOneUrl)
-                    1 -> openSection(starWorldUrl)
-                    2 -> openSection(tounsifySportsUrl)
+                    0 -> openSection(yallaShootUrl)
+                    1 -> openSection(yallaLiveUrl)
+                    2 -> openSection(yallaShootMatchUrl)
                     3 -> openSection(sirTvUrl)
                 }
             }
