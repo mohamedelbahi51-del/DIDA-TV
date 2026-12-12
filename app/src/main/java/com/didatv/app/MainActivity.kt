@@ -1,4 +1,3 @@
-
 package com.didatv.app
 
 import android.app.Activity
@@ -87,7 +86,7 @@ class MainActivity : Activity() {
     private val moviesUrl = "https://a.qfilm.tv/"
     private val showsUrl = "https://laroza1.homes/home.24"
 
-    // DIDA LIVE - NEW WEBSITES
+    // DIDA LIVE - WEBSITES
     private val yallaShootUrl = "https://shootyalla.tv/"
     private val yallaLiveUrl = "https://yalla-live.gg/"
     private val yallaShootMatchUrl = "https://yallashootmatch.com/"
@@ -95,6 +94,10 @@ class MainActivity : Activity() {
     // EXISTING LIVE WEBSITES
     private val alwanSportsUrl = "https://alwanlive.stream/"
     private val sirTvUrl = "https://siirtv.rest/"
+
+    // NEW WEBSITES
+    private val cemaFreeUrl = "https://cemafree.info/"
+    private val ahwakTvUrl = "https://yam.ahwaktv.net/topvideos.php"
 
     private val vpnConfigFile: java.io.File
         get() = java.io.File(filesDir, "dida_wireguard.conf")
@@ -283,7 +286,9 @@ class MainActivity : Activity() {
             "🏆  Yalla Shoot",
             "📡  Yalla Live",
             "📺  Yalla Shoot Match",
-            "⚽  Sir TV"
+            "⚽  Sir TV",
+            "🎬  Cema Free",
+            "📺  Ahwak TV"
         )
 
         AlertDialog.Builder(this)
@@ -294,6 +299,8 @@ class MainActivity : Activity() {
                     1 -> openSection(yallaLiveUrl)
                     2 -> openSection(yallaShootMatchUrl)
                     3 -> openSection(sirTvUrl)
+                    4 -> openSection(cemaFreeUrl)
+                    5 -> openSection(ahwakTvUrl)
                 }
             }
             .setNegativeButton("إلغاء", null)
@@ -367,947 +374,945 @@ class MainActivity : Activity() {
                 return super.shouldInterceptRequest(view, request)
             }
         }
+    }// =========================
+// FULLSCREEN VIDEO
+// =========================
+
+private fun showFullscreen(
+    owner: WebView?,
+    view: View,
+    callback: WebChromeClient.CustomViewCallback
+) {
+
+    if (fullscreenView != null) {
+        callback.onCustomViewHidden()
+        return
     }
 
-    // =========================
-    // FULLSCREEN VIDEO
-    // =========================
+    previousSystemUiVisibility =
+        window.decorView.systemUiVisibility
 
-    private fun showFullscreen(
-        owner: WebView?,
-        view: View,
-        callback: WebChromeClient.CustomViewCallback
-    ) {
+    (view.parent as? ViewGroup)?.removeView(view)
 
-        if (fullscreenView != null) {
-            callback.onCustomViewHidden()
-            return
-        }
+    val container = FrameLayout(this).apply {
+        setBackgroundColor(Color.BLACK)
 
-        previousSystemUiVisibility =
-            window.decorView.systemUiVisibility
-
-        (view.parent as? ViewGroup)?.removeView(view)
-
-        val container = FrameLayout(this).apply {
-            setBackgroundColor(Color.BLACK)
-
-            addView(
-                view,
-                FrameLayout.LayoutParams(
-                    FrameLayout.LayoutParams.MATCH_PARENT,
-                    FrameLayout.LayoutParams.MATCH_PARENT,
-                    Gravity.CENTER
-                )
-            )
-        }
-
-        fullscreenView = view
-        fullscreenOwner = owner
-        fullscreenCallback = callback
-        fullscreenContainer = container
-
-        val decorView = window.decorView as ViewGroup
-
-        decorView.addView(
-            container,
-            ViewGroup.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.MATCH_PARENT
+        addView(
+            view,
+            FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT,
+                FrameLayout.LayoutParams.MATCH_PARENT,
+                Gravity.CENTER
             )
         )
-
-        window.addFlags(WindowManager.LayoutParams.FLAG_FULLSCREEN)
-
-        window.decorView.systemUiVisibility =
-            (
-                View.SYSTEM_UI_FLAG_FULLSCREEN
-                    or View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
-                    or View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY
-                    or View.SYSTEM_UI_FLAG_LAYOUT_STABLE
-                    or View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN
-                    or View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION
-            )
-
-        isFullscreen = true
-        container.requestFocus()
     }
 
-    private fun exitFullscreen() {
+    fullscreenView = view
+    fullscreenOwner = owner
+    fullscreenCallback = callback
+    fullscreenContainer = container
 
-        if (fullscreenView == null) return
+    val decorView = window.decorView as ViewGroup
 
-        val container = fullscreenContainer
-        val callback = fullscreenCallback
-        val owner = fullscreenOwner
+    decorView.addView(
+        container,
+        ViewGroup.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT,
+            ViewGroup.LayoutParams.MATCH_PARENT
+        )
+    )
 
-        fullscreenContainer = null
-        fullscreenView = null
-        fullscreenCallback = null
-        fullscreenOwner = null
+    window.addFlags(WindowManager.LayoutParams.FLAG_FULLSCREEN)
 
-        container?.let {
-            (it.parent as? ViewGroup)?.removeView(it)
-        }
+    window.decorView.systemUiVisibility =
+        (
+            View.SYSTEM_UI_FLAG_FULLSCREEN
+                or View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
+                or View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY
+                or View.SYSTEM_UI_FLAG_LAYOUT_STABLE
+                or View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN
+                or View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION
+        )
 
-        window.clearFlags(WindowManager.LayoutParams.FLAG_FULLSCREEN)
+    isFullscreen = true
+    container.requestFocus()
+}
 
-        window.decorView.systemUiVisibility =
-            previousSystemUiVisibility
+private fun exitFullscreen() {
 
-        isFullscreen = false
+    if (fullscreenView == null) return
 
-        callback?.onCustomViewHidden()
+    val container = fullscreenContainer
+    val callback = fullscreenCallback
+    val owner = fullscreenOwner
 
-        if (owner != null && owner.parent != null) {
-            owner.requestFocus()
-        } else if (
-            ::webView.isInitialized &&
-            webView.parent != null
+    fullscreenContainer = null
+    fullscreenView = null
+    fullscreenCallback = null
+    fullscreenOwner = null
+
+    container?.let {
+        (it.parent as? ViewGroup)?.removeView(it)
+    }
+
+    window.clearFlags(WindowManager.LayoutParams.FLAG_FULLSCREEN)
+
+    window.decorView.systemUiVisibility =
+        previousSystemUiVisibility
+
+    isFullscreen = false
+
+    callback?.onCustomViewHidden()
+
+    if (owner != null && owner.parent != null) {
+        owner.requestFocus()
+    } else if (
+        ::webView.isInitialized &&
+        webView.parent != null
+    ) {
+        webView.requestFocus()
+    }
+}
+
+// =========================
+// CHROME CLIENT
+// =========================
+
+private fun createWebChromeClient(): WebChromeClient {
+
+    return object : WebChromeClient() {
+
+        override fun onShowCustomView(
+            view: View,
+            callback: CustomViewCallback
         ) {
-            webView.requestFocus()
-        }
-    }
-
-    // =========================
-    // CHROME CLIENT
-    // =========================
-
-    private fun createWebChromeClient(): WebChromeClient {
-
-        return object : WebChromeClient() {
-
-            override fun onShowCustomView(
-                view: View,
-                callback: CustomViewCallback
-            ) {
-                showFullscreen(null, view, callback)
-            }
-
-            @Suppress("DEPRECATION")
-            override fun onShowCustomView(
-                view: View,
-                requestedOrientation: Int,
-                callback: CustomViewCallback
-            ) {
-                showFullscreen(null, view, callback)
-            }
-
-            override fun onHideCustomView() {
-                exitFullscreen()
-            }
-
-            override fun onCreateWindow(
-                view: WebView?,
-                isDialog: Boolean,
-                isUserGesture: Boolean,
-                resultMsg: android.os.Message?
-            ): Boolean {
-
-                if (view == null || resultMsg == null) {
-                    return false
-                }
-
-                if (popupWebView != null) {
-                    closePopupWebView()
-                }
-
-                val popup = createPopupWebView()
-
-                val transport =
-                    resultMsg.obj as? WebView.WebViewTransport
-
-                if (transport == null) {
-                    popup.destroy()
-                    return false
-                }
-
-                showPopupWebView(popup)
-
-                transport.webView = popup
-                resultMsg.sendToTarget()
-
-                return true
-            }
-
-            override fun onCloseWindow(window: WebView?) {
-
-                if (window === popupWebView) {
-                    closePopupWebView()
-                }
-
-                if (
-                    ::webView.isInitialized &&
-                    webView.parent != null
-                ) {
-                    webView.requestFocus()
-                }
-            }
-        }
-    }
-
-    // =========================
-    // POPUP WEBVIEW
-    // =========================
-
-    private fun createPopupWebView(): WebView {
-
-        val popup = WebView(this)
-
-        configureWebView(popup)
-
-        CookieManager.getInstance()
-            .setAcceptThirdPartyCookies(popup, true)
-
-        popup.settings.apply {
-            javaScriptEnabled = true
-            domStorageEnabled = true
-            databaseEnabled = true
-
-            javaScriptCanOpenWindowsAutomatically = true
-            setSupportMultipleWindows(true)
-
-            mediaPlaybackRequiresUserGesture = false
-
-            mixedContentMode =
-                WebSettings.MIXED_CONTENT_ALWAYS_ALLOW
-
-            loadsImagesAutomatically = true
+            showFullscreen(null, view, callback)
         }
 
-        popup.webViewClient = createWebViewClient()
-        popup.webChromeClient = createWebChromeClient()
-
-        popup.setBackgroundColor(Color.BLACK)
-
-        return popup
-    }
-
-    private fun showPopupWebView(popup: WebView) {
-
-        popupWebView = popup
-
-        if (popup.parent == null) {
-            rootContainer.addView(
-                popup,
-                FrameLayout.LayoutParams(
-                    FrameLayout.LayoutParams.MATCH_PARENT,
-                    FrameLayout.LayoutParams.MATCH_PARENT
-                )
-            )
+        @Suppress("DEPRECATION")
+        override fun onShowCustomView(
+            view: View,
+            requestedOrientation: Int,
+            callback: CustomViewCallback
+        ) {
+            showFullscreen(null, view, callback)
         }
 
-        popup.bringToFront()
-        popup.isFocusable = true
-        popup.isFocusableInTouchMode = true
-        popup.requestFocus()
-    }
-
-    private fun closePopupWebView() {
-
-        val popup = popupWebView ?: return
-
-        if (fullscreenOwner === popup && fullscreenView != null) {
+        override fun onHideCustomView() {
             exitFullscreen()
         }
 
-        popupWebView = null
+        override fun onCreateWindow(
+            view: WebView?,
+            isDialog: Boolean,
+            isUserGesture: Boolean,
+            resultMsg: android.os.Message?
+        ): Boolean {
 
-        (popup.parent as? ViewGroup)?.removeView(popup)
+            if (view == null || resultMsg == null) {
+                return false
+            }
 
-        try {
-            popup.stopLoading()
-            popup.loadUrl("about:blank")
-            popup.webChromeClient = null
-            popup.webViewClient = WebViewClient()
-            popup.destroy()
-        } catch (_: Exception) {
-            // Ignore cleanup errors during popup destruction.
+            if (popupWebView != null) {
+                closePopupWebView()
+            }
+
+            val popup = createPopupWebView()
+
+            val transport =
+                resultMsg.obj as? WebView.WebViewTransport
+
+            if (transport == null) {
+                popup.destroy()
+                return false
+            }
+
+            showPopupWebView(popup)
+
+            transport.webView = popup
+            resultMsg.sendToTarget()
+
+            return true
+        }
+
+        override fun onCloseWindow(window: WebView?) {
+
+            if (window === popupWebView) {
+                closePopupWebView()
+            }
+
+            if (
+                ::webView.isInitialized &&
+                webView.parent != null
+            ) {
+                webView.requestFocus()
+            }
         }
     }
+}
 
-    // =========================
-    // ACTIVITY
-    // =========================
+// =========================
+// POPUP WEBVIEW
+// =========================
 
-    override fun onCreate(savedInstanceState: Bundle?) {
-        super.onCreate(savedInstanceState)
+private fun createPopupWebView(): WebView {
 
-        window.statusBarColor = Color.rgb(5, 10, 22)
-        window.navigationBarColor = Color.rgb(5, 10, 22)
+    val popup = WebView(this)
 
-        window.setFlags(
-            WindowManager.LayoutParams.FLAG_HARDWARE_ACCELERATED,
-            WindowManager.LayoutParams.FLAG_HARDWARE_ACCELERATED
-        )
+    configureWebView(popup)
 
-        rootContainer = FrameLayout(this).apply {
-            setBackgroundColor(Color.rgb(5, 10, 22))
-        }
+    CookieManager.getInstance()
+        .setAcceptThirdPartyCookies(popup, true)
 
-        homeScreen = FrameLayout(this).apply {
-            background = GradientDrawable(
-                GradientDrawable.Orientation.TL_BR,
-                intArrayOf(
-                    Color.rgb(4, 8, 18),
-                    Color.rgb(8, 18, 35),
-                    Color.rgb(3, 12, 25)
-                )
-            )
-        }
+    popup.settings.apply {
+        javaScriptEnabled = true
+        domStorageEnabled = true
+        databaseEnabled = true
 
-        val content = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            gravity = Gravity.CENTER
-            setPadding(dp(34), dp(18), dp(34), dp(18))
-        }
+        javaScriptCanOpenWindowsAutomatically = true
+        setSupportMultipleWindows(true)
 
-        val header = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            gravity = Gravity.CENTER
-        }
+        mediaPlaybackRequiresUserGesture = false
 
-        val title = TextView(this).apply {
-            text = "DIDA TV"
-            textSize = 34f
-            setTextColor(Color.rgb(65, 220, 245))
-            typeface = Typeface.create("sans-serif-black", Typeface.BOLD)
-            gravity = Gravity.CENTER
-            letterSpacing = 0.10f
-        }
+        mixedContentMode =
+            WebSettings.MIXED_CONTENT_ALWAYS_ALLOW
 
-        val subtitle = TextView(this).apply {
-            text = "YOUR ENTERTAINMENT HUB"
-            textSize = 11f
-            setTextColor(Color.rgb(175, 205, 220))
-            typeface = Typeface.DEFAULT_BOLD
-            gravity = Gravity.CENTER
-            letterSpacing = 0.18f
-        }
+        loadsImagesAutomatically = true
+    }
 
-        header.addView(title)
+    popup.webViewClient = createWebViewClient()
+    popup.webChromeClient = createWebChromeClient()
 
-        header.addView(
-            subtitle,
-            LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.WRAP_CONTENT,
-                LinearLayout.LayoutParams.WRAP_CONTENT
-            ).apply {
-                topMargin = dp(2)
-            }
-        )
+    popup.setBackgroundColor(Color.BLACK)
 
-        content.addView(
-            header,
-            LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT,
-                dp(76)
-            )
-        )
+    return popup
+}
 
-        val moviesButton = createMenuCard(
-            "🎬",
-            "Dida Movies",
-            "MOVIES & CINEMA"
-        )
+private fun showPopupWebView(popup: WebView) {
 
-        val showsButton = createMenuCard(
-            "📺",
-            "Dida Shows",
-            "SERIES & SHOWS"
-        )
+    popupWebView = popup
 
-        val topRow = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER
-        }
-
-        topRow.addView(
-            moviesButton,
-            LinearLayout.LayoutParams(0, dp(132), 1f).apply {
-                marginEnd = dp(9)
-            }
-        )
-
-        topRow.addView(
-            showsButton,
-            LinearLayout.LayoutParams(0, dp(132), 1f).apply {
-                marginStart = dp(9)
-            }
-        )
-
-        content.addView(
-            topRow,
-            LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT,
-                dp(132)
-            ).apply {
-                topMargin = dp(13)
-            }
-        )
-
-        val liveButton = createMenuCard(
-            "📡",
-            "Dida Live",
-            "LIVE TV & SPORTS CHANNELS"
-        )
-
-        content.addView(
-            liveButton,
-            LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT,
-                dp(78)
-            ).apply {
-                topMargin = dp(13)
-            }
-        )
-
-        val alwanButton = createMenuCard(
-            "🏆",
-            "Alwan Sports",
-            "SPORTS STREAMING"
-        )
-
-        content.addView(
-            alwanButton,
-            LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT,
-                dp(78)
-            ).apply {
-                topMargin = dp(11)
-            }
-        )
-
-        homeScreen.addView(
-            content,
-            FrameLayout.LayoutParams(
-                FrameLayout.LayoutParams.MATCH_PARENT,
-                FrameLayout.LayoutParams.MATCH_PARENT
-            )
-        )
-
-        vpnButton = TextView(this).apply {
-            id = View.generateViewId()
-            text = "VPN"
-            textSize = 12f
-            setTextColor(Color.WHITE)
-            typeface = Typeface.DEFAULT_BOLD
-            gravity = Gravity.CENTER
-
-            isFocusable = true
-            isFocusableInTouchMode = true
-            isClickable = true
-
-            contentDescription = "VPN connection"
-
-            background = GradientDrawable().apply {
-                shape = GradientDrawable.OVAL
-                setColor(Color.rgb(18, 32, 55))
-                setStroke(dp(2), Color.rgb(45, 210, 235))
-            }
-        }
-
-        homeScreen.addView(
-            vpnButton,
-            FrameLayout.LayoutParams(dp(50), dp(50)).apply {
-                gravity = Gravity.TOP or Gravity.START
-                leftMargin = dp(12)
-                topMargin = dp(12)
-            }
-        )
-
-        vpnButton.setOnClickListener {
-            toggleVpn()
-        }
-
-        vpnButton.setOnLongClickListener {
-            chooseWireGuardConfig()
-            true
-        }
-
-        updateVpnButton()
-
-        webView = WebView(this).apply {
-            visibility = View.GONE
-            configureWebView(this)
-            webChromeClient = createWebChromeClient()
-            webViewClient = createWebViewClient()
-        }
-
+    if (popup.parent == null) {
         rootContainer.addView(
-            homeScreen,
+            popup,
             FrameLayout.LayoutParams(
                 FrameLayout.LayoutParams.MATCH_PARENT,
                 FrameLayout.LayoutParams.MATCH_PARENT
             )
         )
+    }
 
-        rootContainer.addView(
-            webView,
-            FrameLayout.LayoutParams(
-                FrameLayout.LayoutParams.MATCH_PARENT,
-                FrameLayout.LayoutParams.MATCH_PARENT
+    popup.bringToFront()
+    popup.isFocusable = true
+    popup.isFocusableInTouchMode = true
+    popup.requestFocus()
+}
+
+private fun closePopupWebView() {
+
+    val popup = popupWebView ?: return
+
+    if (fullscreenOwner === popup && fullscreenView != null) {
+        exitFullscreen()
+    }
+
+    popupWebView = null
+
+    (popup.parent as? ViewGroup)?.removeView(popup)
+
+    try {
+        popup.stopLoading()
+        popup.loadUrl("about:blank")
+        popup.webChromeClient = null
+        popup.webViewClient = WebViewClient()
+        popup.destroy()
+    } catch (_: Exception) {
+        // Ignore cleanup errors during popup destruction.
+    }
+}
+
+// =========================
+// ACTIVITY
+// =========================
+
+override fun onCreate(savedInstanceState: Bundle?) {
+    super.onCreate(savedInstanceState)
+
+    window.statusBarColor = Color.rgb(5, 10, 22)
+    window.navigationBarColor = Color.rgb(5, 10, 22)
+
+    window.setFlags(
+        WindowManager.LayoutParams.FLAG_HARDWARE_ACCELERATED,
+        WindowManager.LayoutParams.FLAG_HARDWARE_ACCELERATED
+    )
+
+    rootContainer = FrameLayout(this).apply {
+        setBackgroundColor(Color.rgb(5, 10, 22))
+    }
+
+    homeScreen = FrameLayout(this).apply {
+        background = GradientDrawable(
+            GradientDrawable.Orientation.TL_BR,
+            intArrayOf(
+                Color.rgb(4, 8, 18),
+                Color.rgb(8, 18, 35),
+                Color.rgb(3, 12, 25)
             )
         )
-
-        setContentView(rootContainer)
-
-        moviesButton.setOnClickListener {
-            openSection(moviesUrl)
-        }
-
-        showsButton.setOnClickListener {
-            openSection(showsUrl)
-        }
-
-        liveButton.setOnClickListener {
-            showLiveChoices()
-        }
-
-        alwanButton.setOnClickListener {
-            openSection(alwanSportsUrl)
-        }
-
-        moviesButton.nextFocusRightId = showsButton.id
-        showsButton.nextFocusLeftId = moviesButton.id
-
-        moviesButton.nextFocusDownId = liveButton.id
-        showsButton.nextFocusDownId = liveButton.id
-
-        liveButton.nextFocusUpId = moviesButton.id
-        liveButton.nextFocusDownId = alwanButton.id
-
-        alwanButton.nextFocusUpId = liveButton.id
-        vpnButton.nextFocusDownId = moviesButton.id
-
-        moviesButton.requestFocus()
     }
 
-    override fun onConfigurationChanged(newConfig: Configuration) {
-        super.onConfigurationChanged(newConfig)
-
-        if (::rootContainer.isInitialized) {
-            rootContainer.requestLayout()
-        }
-
-        if (::webView.isInitialized) {
-            webView.requestLayout()
-        }
-
-        popupWebView?.requestLayout()
-        fullscreenContainer?.requestLayout()
+    val content = LinearLayout(this).apply {
+        orientation = LinearLayout.VERTICAL
+        gravity = Gravity.CENTER
+        setPadding(dp(34), dp(18), dp(34), dp(18))
     }
 
-    // =========================
-    // MENU DESIGN
-    // =========================
+    val header = LinearLayout(this).apply {
+        orientation = LinearLayout.VERTICAL
+        gravity = Gravity.CENTER
+    }
 
-    private fun createMenuCard(
-        iconText: String,
-        titleText: String,
-        subtitleText: String
-    ): LinearLayout {
+    val title = TextView(this).apply {
+        text = "DIDA TV"
+        textSize = 34f
+        setTextColor(Color.rgb(65, 220, 245))
+        typeface = Typeface.create("sans-serif-black", Typeface.BOLD)
+        gravity = Gravity.CENTER
+        letterSpacing = 0.10f
+    }
 
-        val card = LinearLayout(this).apply {
-            id = View.generateViewId()
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER
+    val subtitle = TextView(this).apply {
+        text = "YOUR ENTERTAINMENT HUB"
+        textSize = 11f
+        setTextColor(Color.rgb(175, 205, 220))
+        typeface = Typeface.DEFAULT_BOLD
+        gravity = Gravity.CENTER
+        letterSpacing = 0.18f
+    }
 
-            isFocusable = true
-            isFocusableInTouchMode = true
-            isClickable = true
+    header.addView(title)
 
-            contentDescription = titleText
-
-            setPadding(dp(12), dp(8), dp(12), dp(8))
-
-            background = createMenuCardBackground(false)
+    header.addView(
+        subtitle,
+        LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.WRAP_CONTENT,
+            LinearLayout.LayoutParams.WRAP_CONTENT
+        ).apply {
+            topMargin = dp(2)
         }
+    )
 
-        val icon = TextView(this).apply {
-            text = iconText
-            textSize = 32f
-            gravity = Gravity.CENTER
-            includeFontPadding = false
-        }
-
-        val labels = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            gravity = Gravity.CENTER_VERTICAL
-        }
-
-        val title = TextView(this).apply {
-            text = titleText
-            textSize = 19f
-            setTextColor(Color.WHITE)
-            typeface = Typeface.create("sans-serif", Typeface.BOLD)
-            gravity = Gravity.CENTER_VERTICAL
-            includeFontPadding = true
-        }
-
-        val subtitle = TextView(this).apply {
-            text = subtitleText
-            textSize = 9f
-            setTextColor(Color.rgb(135, 190, 210))
-            typeface = Typeface.DEFAULT_BOLD
-            gravity = Gravity.CENTER_VERTICAL
-            letterSpacing = 0.06f
-        }
-
-        labels.addView(title)
-
-        labels.addView(
-            subtitle,
-            LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.WRAP_CONTENT,
-                LinearLayout.LayoutParams.WRAP_CONTENT
-            ).apply {
-                topMargin = dp(3)
-            }
+    content.addView(
+        header,
+        LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT,
+            dp(76)
         )
+    )
 
-        card.addView(
-            icon,
-            LinearLayout.LayoutParams(dp(52), dp(58))
-        )
+    val moviesButton = createMenuCard(
+        "🎬",
+        "Dida Movies",
+        "MOVIES & CINEMA"
+    )
 
-        card.addView(
-            labels,
-            LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.WRAP_CONTENT,
-                LinearLayout.LayoutParams.WRAP_CONTENT
-            ).apply {
-                marginStart = dp(8)
-            }
-        )
+    val showsButton = createMenuCard(
+        "📺",
+        "Dida Shows",
+        "SERIES & SHOWS"
+    )
 
-        card.setOnFocusChangeListener { view, hasFocus ->
-            view.background = createMenuCardBackground(hasFocus)
-            view.scaleX = if (hasFocus) 1.035f else 1f
-            view.scaleY = if (hasFocus) 1.035f else 1f
-        }
-
-        return card
+    val topRow = LinearLayout(this).apply {
+        orientation = LinearLayout.HORIZONTAL
+        gravity = Gravity.CENTER
     }
 
-    private fun createMenuCardBackground(
-        focused: Boolean
-    ): GradientDrawable {
-
-        return GradientDrawable().apply {
-            shape = GradientDrawable.RECTANGLE
-            cornerRadius = dp(16).toFloat()
-
-            setColor(
-                if (focused) {
-                    Color.rgb(19, 48, 70)
-                } else {
-                    Color.rgb(12, 25, 43)
-                }
-            )
-
-            setStroke(
-                if (focused) dp(3) else dp(1),
-                if (focused) {
-                    Color.rgb(80, 235, 255)
-                } else {
-                    Color.rgb(35, 125, 155)
-                }
-            )
+    topRow.addView(
+        moviesButton,
+        LinearLayout.LayoutParams(0, dp(132), 1f).apply {
+            marginEnd = dp(9)
         }
-    }
+    )
 
-    // =========================
-    // VPN
-    // =========================
-
-    private fun updateVpnButton() {
-
-        if (!::vpnButton.isInitialized) return
-
-        vpnButton.text = when {
-            vpnBusy -> "..."
-            vpnConnected -> "ON"
-            else -> "VPN"
+    topRow.addView(
+        showsButton,
+        LinearLayout.LayoutParams(0, dp(132), 1f).apply {
+            marginStart = dp(9)
         }
+    )
 
-        val fillColor = if (vpnConnected) {
-            Color.rgb(0, 125, 90)
-        } else {
-            Color.rgb(25, 35, 65)
+    content.addView(
+        topRow,
+        LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT,
+            dp(132)
+        ).apply {
+            topMargin = dp(13)
         }
+    )
 
-        vpnButton.background = GradientDrawable().apply {
+    val liveButton = createMenuCard(
+        "📡",
+        "Dida Live",
+        "LIVE TV & SPORTS CHANNELS"
+    )
+
+    content.addView(
+        liveButton,
+        LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT,
+            dp(78)
+        ).apply {
+            topMargin = dp(13)
+        }
+    )
+
+    val alwanButton = createMenuCard(
+        "🏆",
+        "Alwan Sports",
+        "SPORTS STREAMING"
+    )
+
+    content.addView(
+        alwanButton,
+        LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT,
+            dp(78)
+        ).apply {
+            topMargin = dp(11)
+        }
+    )
+
+    homeScreen.addView(
+        content,
+        FrameLayout.LayoutParams(
+            FrameLayout.LayoutParams.MATCH_PARENT,
+            FrameLayout.LayoutParams.MATCH_PARENT
+        )
+    )
+
+    vpnButton = TextView(this).apply {
+        id = View.generateViewId()
+        text = "VPN"
+        textSize = 12f
+        setTextColor(Color.WHITE)
+        typeface = Typeface.DEFAULT_BOLD
+        gravity = Gravity.CENTER
+
+        isFocusable = true
+        isFocusableInTouchMode = true
+        isClickable = true
+
+        contentDescription = "VPN connection"
+
+        background = GradientDrawable().apply {
             shape = GradientDrawable.OVAL
-            setColor(fillColor)
+            setColor(Color.rgb(18, 32, 55))
+            setStroke(dp(2), Color.rgb(45, 210, 235))
+        }
+    }
 
-            setStroke(
-                dp(2),
-                if (vpnConnected) {
-                    Color.rgb(0, 255, 170)
-                } else {
-                    Color.rgb(0, 212, 160)
+    homeScreen.addView(
+        vpnButton,
+        FrameLayout.LayoutParams(dp(50), dp(50)).apply {
+            gravity = Gravity.TOP or Gravity.START
+            leftMargin = dp(12)
+            topMargin = dp(12)
+        }
+    )
+
+    vpnButton.setOnClickListener {
+        toggleVpn()
+    }
+
+    vpnButton.setOnLongClickListener {
+        chooseWireGuardConfig()
+        true
+    }
+
+    updateVpnButton()
+
+    webView = WebView(this).apply {
+        visibility = View.GONE
+        configureWebView(this)
+        webChromeClient = createWebChromeClient()
+        webViewClient = createWebViewClient()
+    }
+
+    rootContainer.addView(
+        homeScreen,
+        FrameLayout.LayoutParams(
+            FrameLayout.LayoutParams.MATCH_PARENT,
+            FrameLayout.LayoutParams.MATCH_PARENT
+        )
+    )
+
+    rootContainer.addView(
+        webView,
+        FrameLayout.LayoutParams(
+            FrameLayout.LayoutParams.MATCH_PARENT,
+            FrameLayout.LayoutParams.MATCH_PARENT
+        )
+    )
+
+    setContentView(rootContainer)
+
+    moviesButton.setOnClickListener {
+        openSection(moviesUrl)
+    }
+
+    showsButton.setOnClickListener {
+        openSection(showsUrl)
+    }
+
+    liveButton.setOnClickListener {
+        showLiveChoices()
+    }
+
+    alwanButton.setOnClickListener {
+        openSection(alwanSportsUrl)
+    }
+
+    moviesButton.nextFocusRightId = showsButton.id
+    showsButton.nextFocusLeftId = moviesButton.id
+
+    moviesButton.nextFocusDownId = liveButton.id
+    showsButton.nextFocusDownId = liveButton.id
+
+    liveButton.nextFocusUpId = moviesButton.id
+    liveButton.nextFocusDownId = alwanButton.id
+
+    alwanButton.nextFocusUpId = liveButton.id
+    vpnButton.nextFocusDownId = moviesButton.id
+
+    moviesButton.requestFocus()
+}
+
+override fun onConfigurationChanged(newConfig: Configuration) {
+    super.onConfigurationChanged(newConfig)
+
+    if (::rootContainer.isInitialized) {
+        rootContainer.requestLayout()
+    }
+
+    if (::webView.isInitialized) {
+        webView.requestLayout()
+    }
+
+    popupWebView?.requestLayout()
+    fullscreenContainer?.requestLayout()
+}
+
+// =========================
+// MENU DESIGN
+// =========================
+
+private fun createMenuCard(
+    iconText: String,
+    titleText: String,
+    subtitleText: String
+): LinearLayout {
+
+    val card = LinearLayout(this).apply {
+        id = View.generateViewId()
+        orientation = LinearLayout.HORIZONTAL
+        gravity = Gravity.CENTER
+
+        isFocusable = true
+        isFocusableInTouchMode = true
+        isClickable = true
+
+        contentDescription = titleText
+
+        setPadding(dp(12), dp(8), dp(12), dp(8))
+
+        background = createMenuCardBackground(false)
+    }
+
+    val icon = TextView(this).apply {
+        text = iconText
+        textSize = 32f
+        gravity = Gravity.CENTER
+        includeFontPadding = false
+    }
+
+    val labels = LinearLayout(this).apply {
+        orientation = LinearLayout.VERTICAL
+        gravity = Gravity.CENTER_VERTICAL
+    }
+
+    val title = TextView(this).apply {
+        text = titleText
+        textSize = 19f
+        setTextColor(Color.WHITE)
+        typeface = Typeface.create("sans-serif", Typeface.BOLD)
+        gravity = Gravity.CENTER_VERTICAL
+        includeFontPadding = true
+    }
+
+    val subtitle = TextView(this).apply {
+        text = subtitleText
+        textSize = 9f
+        setTextColor(Color.rgb(135, 190, 210))
+        typeface = Typeface.DEFAULT_BOLD
+        gravity = Gravity.CENTER_VERTICAL
+        letterSpacing = 0.06f
+    }
+
+    labels.addView(title)
+
+    labels.addView(
+        subtitle,
+        LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.WRAP_CONTENT,
+            LinearLayout.LayoutParams.WRAP_CONTENT
+        ).apply {
+            topMargin = dp(3)
+        }
+    )
+
+    card.addView(
+        icon,
+        LinearLayout.LayoutParams(dp(52), dp(58))
+    )
+
+    card.addView(
+        labels,
+        LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.WRAP_CONTENT,
+            LinearLayout.LayoutParams.WRAP_CONTENT
+        ).apply {
+            marginStart = dp(8)
+        }
+    )
+
+    card.setOnFocusChangeListener { view, hasFocus ->
+        view.background = createMenuCardBackground(hasFocus)
+        view.scaleX = if (hasFocus) 1.035f else 1f
+        view.scaleY = if (hasFocus) 1.035f else 1f
+    }
+
+    return card
+}
+
+private fun createMenuCardBackground(
+    focused: Boolean
+): GradientDrawable {
+
+    return GradientDrawable().apply {
+        shape = GradientDrawable.RECTANGLE
+        cornerRadius = dp(16).toFloat()
+
+        setColor(
+            if (focused) {
+                Color.rgb(19, 48, 70)
+            } else {
+                Color.rgb(12, 25, 43)
+            }
+        )
+
+        setStroke(
+            if (focused) dp(3) else dp(1),
+            if (focused) {
+                Color.rgb(80, 235, 255)
+            } else {
+                Color.rgb(35, 125, 155)
+            }
+        )
+    }
+}
+
+// =========================
+// VPN
+// =========================
+
+private fun updateVpnButton() {
+
+    if (!::vpnButton.isInitialized) return
+
+    vpnButton.text = when {
+        vpnBusy -> "..."
+        vpnConnected -> "ON"
+        else -> "VPN"
+    }
+
+    val fillColor = if (vpnConnected) {
+        Color.rgb(0, 125, 90)
+    } else {
+        Color.rgb(25, 35, 65)
+    }
+
+    vpnButton.background = GradientDrawable().apply {
+        shape = GradientDrawable.OVAL
+        setColor(fillColor)
+
+        setStroke(
+            dp(2),
+            if (vpnConnected) {
+                Color.rgb(0, 255, 170)
+            } else {
+                Color.rgb(0, 212, 160)
+            }
+        )
+    }
+}
+
+private fun toggleVpn() {
+
+    if (vpnBusy) return
+
+    if (vpnConnected) {
+        disconnectVpn()
+    } else if (
+        vpnConfigFile.exists() &&
+        vpnConfigFile.length() > 0L
+    ) {
+        requestVpnPermissionAndConnect()
+    } else {
+        chooseWireGuardConfig()
+    }
+}
+
+private fun chooseWireGuardConfig() {
+
+    val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+        addCategory(Intent.CATEGORY_OPENABLE)
+        type = "*/*"
+    }
+
+    try {
+        startActivityForResult(intent, configPickerRequest)
+    } catch (_: Exception) {
+        Toast.makeText(
+            this,
+            "تعذر فتح اختيار الملفات",
+            Toast.LENGTH_LONG
+        ).show()
+    }
+}
+
+private fun requestVpnPermissionAndConnect() {
+
+    val prepareIntent = VpnService.prepare(this)
+
+    if (prepareIntent != null) {
+        startActivityForResult(prepareIntent, vpnPermissionRequest)
+    } else {
+        connectVpn()
+    }
+}
+
+private fun connectVpn() {
+
+    if (vpnBusy) return
+
+    if (!vpnConfigFile.exists()) {
+        chooseWireGuardConfig()
+        return
+    }
+
+    vpnBusy = true
+    updateVpnButton()
+
+    Thread {
+        try {
+            val config = vpnConfigFile.inputStream().use { input ->
+                Config.parse(input)
+            }
+
+            val backend = wireGuardBackend
+                ?: GoBackend(applicationContext).also {
+                    wireGuardBackend = it
                 }
+
+            backend.setState(
+                wireGuardTunnel,
+                Tunnel.State.UP,
+                config
             )
+
+            runOnUiThread {
+                vpnConnected = true
+                vpnBusy = false
+                updateVpnButton()
+
+                Toast.makeText(
+                    this,
+                    "تم تشغيل VPN",
+                    Toast.LENGTH_SHORT
+                ).show()
+            }
+
+        } catch (e: Exception) {
+            runOnUiThread {
+                vpnConnected = false
+                vpnBusy = false
+                updateVpnButton()
+
+                Toast.makeText(
+                    this,
+                    "فشل تشغيل VPN: ${e.message ?: "تحقق من ملف الإعداد"}",
+                    Toast.LENGTH_LONG
+                ).show()
+            }
         }
-    }
+    }.start()
+}
 
-    private fun toggleVpn() {
+private fun disconnectVpn() {
 
-        if (vpnBusy) return
+    if (vpnBusy) return
 
-        if (vpnConnected) {
-            disconnectVpn()
-        } else if (
-            vpnConfigFile.exists() &&
-            vpnConfigFile.length() > 0L
-        ) {
-            requestVpnPermissionAndConnect()
-        } else {
-            chooseWireGuardConfig()
+    vpnBusy = true
+    updateVpnButton()
+
+    Thread {
+        try {
+            val backend = wireGuardBackend
+                ?: GoBackend(applicationContext).also {
+                    wireGuardBackend = it
+                }
+
+            backend.setState(
+                wireGuardTunnel,
+                Tunnel.State.DOWN,
+                null
+            )
+
+            runOnUiThread {
+                vpnConnected = false
+                vpnBusy = false
+                updateVpnButton()
+
+                Toast.makeText(
+                    this,
+                    "تم فصل VPN",
+                    Toast.LENGTH_SHORT
+                ).show()
+            }
+
+        } catch (e: Exception) {
+            runOnUiThread {
+                vpnBusy = false
+                updateVpnButton()
+
+                Toast.makeText(
+                    this,
+                    "تعذر فصل VPN: ${e.message ?: "حاول مرة أخرى"}",
+                    Toast.LENGTH_LONG
+                ).show()
+            }
         }
-    }
+    }.start()
+}
 
-    private fun chooseWireGuardConfig() {
+@Deprecated("Deprecated in Android API")
+override fun onActivityResult(
+    requestCode: Int,
+    resultCode: Int,
+    data: Intent?
+) {
+    super.onActivityResult(requestCode, resultCode, data)
 
-        val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
-            addCategory(Intent.CATEGORY_OPENABLE)
-            type = "*/*"
-        }
+    if (requestCode == configPickerRequest) {
+
+        if (resultCode != RESULT_OK) return
+
+        val selectedUri = data?.data ?: return
 
         try {
-            startActivityForResult(intent, configPickerRequest)
-        } catch (_: Exception) {
+            val bytes = contentResolver
+                .openInputStream(selectedUri)
+                ?.use { it.readBytes() }
+                ?: throw IllegalStateException("تعذر قراءة الملف")
+
+            Config.parse(ByteArrayInputStream(bytes))
+            vpnConfigFile.writeBytes(bytes)
+
             Toast.makeText(
                 this,
-                "تعذر فتح اختيار الملفات",
+                "تم حفظ ملف VPN داخل التطبيق",
+                Toast.LENGTH_SHORT
+            ).show()
+
+            requestVpnPermissionAndConnect()
+
+        } catch (e: Exception) {
+            Toast.makeText(
+                this,
+                "ملف WireGuard غير صالح أو تعذرت قراءته: ${e.message ?: ""}",
+                Toast.LENGTH_LONG
+            ).show()
+        }
+
+    } else if (requestCode == vpnPermissionRequest) {
+
+        if (resultCode == RESULT_OK) {
+            connectVpn()
+        } else {
+            Toast.makeText(
+                this,
+                "لازم توافق على طلب اتصال VPN لتشغيله",
                 Toast.LENGTH_LONG
             ).show()
         }
     }
+}
 
-    private fun requestVpnPermissionAndConnect() {
+// =========================
+// BACK BUTTON
+// =========================
 
-        val prepareIntent = VpnService.prepare(this)
+@Suppress("DEPRECATION")
+override fun onBackPressed() {
 
-        if (prepareIntent != null) {
-            startActivityForResult(prepareIntent, vpnPermissionRequest)
+    if (fullscreenView != null) {
+        exitFullscreen()
+        return
+    }
+
+    popupWebView?.let { popup ->
+        if (popup.canGoBack()) {
+            popup.goBack()
         } else {
-            connectVpn()
+            closePopupWebView()
+            webView.requestFocus()
         }
+        return
     }
 
-    private fun connectVpn() {
-
-        if (vpnBusy) return
-
-        if (!vpnConfigFile.exists()) {
-            chooseWireGuardConfig()
-            return
-        }
-
-        vpnBusy = true
-        updateVpnButton()
-
-        Thread {
-            try {
-                val config = vpnConfigFile.inputStream().use { input ->
-                    Config.parse(input)
-                }
-
-                val backend = wireGuardBackend
-                    ?: GoBackend(applicationContext).also {
-                        wireGuardBackend = it
-                    }
-
-                backend.setState(
-                    wireGuardTunnel,
-                    Tunnel.State.UP,
-                    config
-                )
-
-                runOnUiThread {
-                    vpnConnected = true
-                    vpnBusy = false
-                    updateVpnButton()
-
-                    Toast.makeText(
-                        this,
-                        "تم تشغيل VPN",
-                        Toast.LENGTH_SHORT
-                    ).show()
-                }
-
-            } catch (e: Exception) {
-                runOnUiThread {
-                    vpnConnected = false
-                    vpnBusy = false
-                    updateVpnButton()
-
-                    Toast.makeText(
-                        this,
-                        "فشل تشغيل VPN: ${e.message ?: "تحقق من ملف الإعداد"}",
-                        Toast.LENGTH_LONG
-                    ).show()
-                }
-            }
-        }.start()
-    }
-
-    private fun disconnectVpn() {
-
-        if (vpnBusy) return
-
-        vpnBusy = true
-        updateVpnButton()
-
-        Thread {
-            try {
-                val backend = wireGuardBackend
-                    ?: GoBackend(applicationContext).also {
-                        wireGuardBackend = it
-                    }
-
-                backend.setState(
-                    wireGuardTunnel,
-                    Tunnel.State.DOWN,
-                    null
-                )
-
-                runOnUiThread {
-                    vpnConnected = false
-                    vpnBusy = false
-                    updateVpnButton()
-
-                    Toast.makeText(
-                        this,
-                        "تم فصل VPN",
-                        Toast.LENGTH_SHORT
-                    ).show()
-                }
-
-            } catch (e: Exception) {
-                runOnUiThread {
-                    vpnBusy = false
-                    updateVpnButton()
-
-                    Toast.makeText(
-                        this,
-                        "تعذر فصل VPN: ${e.message ?: "حاول مرة أخرى"}",
-                        Toast.LENGTH_LONG
-                    ).show()
-                }
-            }
-        }.start()
-    }
-
-    @Deprecated("Deprecated in Android API")
-    override fun onActivityResult(
-        requestCode: Int,
-        resultCode: Int,
-        data: Intent?
+    if (
+        ::webView.isInitialized &&
+        webView.visibility == View.VISIBLE
     ) {
-        super.onActivityResult(requestCode, resultCode, data)
-
-        if (requestCode == configPickerRequest) {
-
-            if (resultCode != RESULT_OK) return
-
-            val selectedUri = data?.data ?: return
-
-            try {
-                val bytes = contentResolver
-                    .openInputStream(selectedUri)
-                    ?.use { it.readBytes() }
-                    ?: throw IllegalStateException("تعذر قراءة الملف")
-
-                Config.parse(ByteArrayInputStream(bytes))
-                vpnConfigFile.writeBytes(bytes)
-
-                Toast.makeText(
-                    this,
-                    "تم حفظ ملف VPN داخل التطبيق",
-                    Toast.LENGTH_SHORT
-                ).show()
-
-                requestVpnPermissionAndConnect()
-
-            } catch (e: Exception) {
-                Toast.makeText(
-                    this,
-                    "ملف WireGuard غير صالح أو تعذرت قراءته: ${e.message ?: ""}",
-                    Toast.LENGTH_LONG
-                ).show()
-            }
-
-        } else if (requestCode == vpnPermissionRequest) {
-
-            if (resultCode == RESULT_OK) {
-                connectVpn()
-            } else {
-                Toast.makeText(
-                    this,
-                    "لازم توافق على طلب اتصال VPN لتشغيله",
-                    Toast.LENGTH_LONG
-                ).show()
-            }
-        }
-    }
-
-    // =========================
-    // BACK BUTTON
-    // =========================
-
-    @Suppress("DEPRECATION")
-    override fun onBackPressed() {
-
-        if (fullscreenView != null) {
-            exitFullscreen()
-            return
-        }
-
-        popupWebView?.let { popup ->
-            if (popup.canGoBack()) {
-                popup.goBack()
-            } else {
-                closePopupWebView()
-                webView.requestFocus()
-            }
-            return
-        }
-
-        if (
-            ::webView.isInitialized &&
-            webView.visibility == View.VISIBLE
-        ) {
-            if (webView.canGoBack()) {
-                webView.goBack()
-            } else {
-                showHome()
-            }
+        if (webView.canGoBack()) {
+            webView.goBack()
         } else {
-            super.onBackPressed()
+            showHome()
         }
+    } else {
+        super.onBackPressed()
+    }
+}
+
+// =========================
+// DESTROY
+// =========================
+
+override fun onDestroy() {
+
+    if (fullscreenView != null) {
+        exitFullscreen()
     }
 
-    // =========================
-    // DESTROY
-    // =========================
+    closePopupWebView()
 
-    override fun onDestroy() {
-
-        if (fullscreenView != null) {
-            exitFullscreen()
-        }
-
-        closePopupWebView()
-
-        if (::webView.isInitialized) {
-            webView.stopLoading()
-            webView.loadUrl("about:blank")
-            webView.destroy()
-        }
-
-        super.onDestroy()
+    if (::webView.isInitialized) {
+        webView.stopLoading()
+        webView.loadUrl("about:blank")
+        webView.destroy()
     }
+
+    super.onDestroy()
+}
 }
