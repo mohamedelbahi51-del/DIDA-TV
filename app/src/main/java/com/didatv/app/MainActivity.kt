@@ -48,7 +48,6 @@ class MainActivity : Activity() {
     private var previousSystemUiVisibility = 0
     private var isFullscreen = false
 
-    // IPTV
     private val prefs by lazy {
         getSharedPreferences("dida_iptv", MODE_PRIVATE)
     }
@@ -65,6 +64,12 @@ class MainActivity : Activity() {
     private data class IptvCategory(
         val id: String,
         val name: String
+    )
+
+    private data class M3uSubscription(
+        val id: String,
+        val name: String,
+        val url: String
     )
 
     private var iptvItems = mutableListOf<IptvItem>()
@@ -113,6 +118,321 @@ class MainActivity : Activity() {
 
     private fun dp(value: Int): Int =
         (value * resources.displayMetrics.density).toInt()
+
+    // ==========================================
+    // M3U SUBSCRIPTIONS MANAGER
+    // ==========================================
+
+    private fun getM3uSubscriptions(): MutableList<M3uSubscription> {
+        val result = mutableListOf<M3uSubscription>()
+        val json = prefs.getString("m3u_subscriptions", "[]") ?: "[]"
+
+        try {
+            val array = JSONArray(json)
+            for (i in 0 until array.length()) {
+                val item = array.optJSONObject(i) ?: continue
+                val id = item.optString("id")
+                val name = item.optString("name")
+                val url = item.optString("url")
+
+                if (url.isNotBlank()) {
+                    result.add(
+                        M3uSubscription(
+                            id.ifBlank { System.currentTimeMillis().toString() + i },
+                            name.ifBlank { "اشتراك ${i + 1}" },
+                            url
+                        )
+                    )
+                }
+            }
+        } catch (_: Exception) {}
+
+        // Migrate the old single M3U subscription automatically.
+        if (result.isEmpty()) {
+            val oldUrl = prefs.getString("m3u_url", "") ?: ""
+
+            if (oldUrl.isNotBlank()) {
+                result.add(
+                    M3uSubscription(
+                        "legacy",
+                        "اشتراكي القديم",
+                        oldUrl
+                    )
+                )
+                saveM3uSubscriptions(result)
+            }
+        }
+
+        return result
+    }
+
+    private fun saveM3uSubscriptions(items: List<M3uSubscription>) {
+        val array = JSONArray()
+
+        items.forEach {
+            array.put(JSONObject().apply {
+                put("id", it.id)
+                put("name", it.name)
+                put("url", it.url)
+            })
+        }
+
+        prefs.edit()
+            .putString("m3u_subscriptions", array.toString())
+            .apply()
+    }
+
+    private fun showM3uSubscriptions() {
+        val subscriptions = getM3uSubscriptions()
+
+        val panel = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(16), dp(12), dp(16), dp(12))
+        }
+
+        val heading = TextView(this).apply {
+            text = "اشتراكات M3U المحفوظة"
+            textSize = 20f
+            setTextColor(Color.WHITE)
+            typeface = Typeface.DEFAULT_BOLD
+            gravity = Gravity.CENTER
+            setPadding(0, 0, 0, dp(14))
+        }
+
+        panel.addView(heading)
+
+        if (subscriptions.isEmpty()) {
+            val empty = TextView(this).apply {
+                text = "لا توجد اشتراكات محفوظة\nأضف اشتراكك الأول"
+                textSize = 17f
+                setTextColor(Color.LTGRAY)
+                gravity = Gravity.CENTER
+                setPadding(dp(10), dp(25), dp(10), dp(25))
+            }
+            panel.addView(empty)
+        }
+
+        subscriptions.forEach { subscription ->
+
+            val row = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                setPadding(dp(8), dp(5), dp(8), dp(5))
+                background = roundedBg(
+                    Color.rgb(15, 32, 52),
+                    Color.rgb(35, 125, 155)
+                )
+            }
+
+            val name = TextView(this).apply {
+                text = "📺  ${subscription.name}"
+                textSize = 15f
+                setTextColor(Color.WHITE)
+                typeface = Typeface.DEFAULT_BOLD
+                gravity = Gravity.CENTER_VERTICAL
+                isFocusable = true
+                isClickable = true
+                setOnClickListener {
+                    activateM3uSubscription(subscription)
+                }
+            }
+
+            val edit = TextView(this).apply {
+                text = "✏️"
+                textSize = 19f
+                gravity = Gravity.CENTER
+                isFocusable = true
+                setPadding(dp(8), dp(10), dp(8), dp(10))
+                setOnClickListener {
+                    showM3uEditor(subscription)
+                }
+            }
+
+            val delete = TextView(this).apply {
+                text = "🗑"
+                textSize = 19f
+                gravity = Gravity.CENTER
+                isFocusable = true
+                setPadding(dp(8), dp(10), dp(8), dp(10))
+                setOnClickListener {
+                    AlertDialog.Builder(this@MainActivity)
+                        .setTitle("حذف الاشتراك")
+                        .setMessage("هل تريد حذف ${subscription.name}؟")
+                        .setPositiveButton("حذف") { _, _ ->
+                            val updated = getM3uSubscriptions()
+                                .filter { it.id != subscription.id }
+
+                            saveM3uSubscriptions(updated)
+
+                            if (prefs.getString("active_m3u_id", "") == subscription.id) {
+                                prefs.edit()
+                                    .remove("active_m3u_id")
+                                    .remove("m3u_url")
+                                    .apply()
+                                iptvItems.clear()
+                            }
+
+                            showM3uSubscriptions()
+                        }
+                        .setNegativeButton("إلغاء", null)
+                        .show()
+                }
+            }
+
+            row.addView(
+                name,
+                LinearLayout.LayoutParams(0, dp(55), 1f)
+            )
+            row.addView(edit)
+            row.addView(delete)
+
+            panel.addView(
+                row,
+                LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT,
+                    dp(62)
+                ).apply {
+                    bottomMargin = dp(7)
+                }
+            )
+        }
+
+        val addButton = Button(this).apply {
+            text = "＋ إضافة اشتراك جديد"
+            isFocusable = true
+            setOnClickListener {
+                showM3uEditor(null)
+            }
+        }
+
+        panel.addView(addButton)
+
+        val xtreamButton = Button(this).apply {
+            text = "إعداد اشتراك Xtream Codes"
+            isFocusable = true
+            setOnClickListener {
+                showIptvSettings()
+            }
+        }
+
+        panel.addView(xtreamButton)
+
+        val scroll = ScrollView(this).apply {
+            addView(panel)
+        }
+
+        AlertDialog.Builder(this)
+            .setTitle("DIDA IPTV")
+            .setView(scroll)
+            .setNegativeButton("إغلاق", null)
+            .show()
+    }
+
+    private fun activateM3uSubscription(subscription: M3uSubscription) {
+        prefs.edit()
+            .putString("type", "m3u")
+            .putString("m3u_url", subscription.url)
+            .putString("active_m3u_id", subscription.id)
+            .apply()
+
+        iptvItems.clear()
+        loadSavedIptv()
+    }
+
+    private fun showM3uEditor(existing: M3uSubscription?) {
+        val panel = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(18), dp(10), dp(18), dp(10))
+        }
+
+        fun createInput(hintText: String, value: String): EditText {
+            return EditText(this).apply {
+                hint = hintText
+                setText(value)
+                textSize = 14f
+                setTextColor(Color.WHITE)
+                setHintTextColor(Color.LTGRAY)
+                setSingleLine(true)
+                setPadding(dp(12), dp(10), dp(12), dp(10))
+                setBackgroundColor(Color.rgb(35, 48, 65))
+            }
+        }
+
+        val nameInput = createInput(
+            "اسم الاشتراك، مثال: اشتراك البيت",
+            existing?.name ?: ""
+        )
+
+        val urlInput = createInput(
+            "ضع رابط M3U هنا",
+            existing?.url ?: ""
+        )
+
+        panel.addView(nameInput)
+        panel.addView(urlInput)
+
+        val scroll = ScrollView(this).apply {
+            addView(panel)
+        }
+
+        val dialog = AlertDialog.Builder(this)
+            .setTitle(
+                if (existing == null) "إضافة اشتراك جديد"
+                else "تعديل الاشتراك"
+            )
+            .setView(scroll)
+            .setPositiveButton("حفظ", null)
+            .setNegativeButton("إلغاء", null)
+            .create()
+
+        dialog.setOnShowListener {
+            dialog.getButton(AlertDialog.BUTTON_POSITIVE)
+                .setOnClickListener {
+
+                    val name = nameInput.text.toString().trim()
+                    val url = urlInput.text.toString().trim()
+
+                    if (name.isBlank()) {
+                        nameInput.error = "اكتب اسم الاشتراك"
+                        return@setOnClickListener
+                    }
+
+                    if (!url.startsWith("http://") &&
+                        !url.startsWith("https://")) {
+                        urlInput.error = "رابط M3U غير صحيح"
+                        return@setOnClickListener
+                    }
+
+                    val items = getM3uSubscriptions()
+
+                    if (existing == null) {
+                        val newItem = M3uSubscription(
+                            System.currentTimeMillis().toString(),
+                            name,
+                            url
+                        )
+                        items.add(newItem)
+                    } else {
+                        val index = items.indexOfFirst {
+                            it.id == existing.id
+                        }
+
+                        if (index >= 0) {
+                            items[index] = existing.copy(
+                                name = name,
+                                url = url
+                            )
+                        }
+                    }
+
+                    saveM3uSubscriptions(items)
+                    dialog.dismiss()
+                    showM3uSubscriptions()
+                }
+        }
+
+        dialog.show()
+    }
 
     // ==========================================
     // TV REMOTE FIX
@@ -458,16 +778,15 @@ class MainActivity : Activity() {
     // ==========================================
 
     private fun showIptvHome() {
-        if (iptvItems.isNotEmpty()) {
-            showIptvBrowser("live")
-        } else if (savedIptvType().isNotBlank()) {
+        if (savedIptvType() == "xtream") {
             loadSavedIptv()
         } else {
-            showIptvSettings()
+            showM3uSubscriptions()
         }
     }
 
-    private fun savedIptvType(): String = prefs.getString("type", "") ?: ""
+    private fun savedIptvType(): String =
+        prefs.getString("type", "") ?: ""
 
     private fun showIptvSettings() {
         val panel = LinearLayout(this).apply {
@@ -486,22 +805,26 @@ class MainActivity : Activity() {
         val typeGroup = RadioGroup(this).apply {
             orientation = RadioGroup.HORIZONTAL
         }
+
         val m3uRadio = RadioButton(this).apply {
             text = "M3U URL"
             id = View.generateViewId()
             setTextColor(Color.WHITE)
         }
+
         val xtreamRadio = RadioButton(this).apply {
             text = "Xtream Codes"
             id = View.generateViewId()
             setTextColor(Color.WHITE)
         }
+
         typeGroup.addView(m3uRadio)
         typeGroup.addView(xtreamRadio)
 
         val oldType = savedIptvType()
         if (oldType == "xtream") xtreamRadio.isChecked = true
         else m3uRadio.isChecked = true
+
         panel.addView(typeGroup)
 
         fun makeInput(hint: String, value: String = "", password: Boolean = false): EditText {
@@ -520,18 +843,26 @@ class MainActivity : Activity() {
             }
         }
 
+        val m3uNameInput = makeInput(
+            "اسم الاشتراك",
+            ""
+        )
+
         val m3uInput = makeInput(
             "ضع رابط ملف M3U هنا",
             prefs.getString("m3u_url", "") ?: ""
         )
+
         val serverInput = makeInput(
             "Server URL مثال: http://example.com:8080",
             prefs.getString("server", "") ?: ""
         )
+
         val userInput = makeInput(
             "Username",
             prefs.getString("username", "") ?: ""
         )
+
         val passInput = makeInput(
             "Password",
             prefs.getString("password", "") ?: "",
@@ -540,8 +871,10 @@ class MainActivity : Activity() {
 
         val m3uBox = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
+            addView(m3uNameInput)
             addView(m3uInput)
         }
+
         val xtreamBox = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             addView(serverInput)
@@ -572,36 +905,76 @@ class MainActivity : Activity() {
         dialog.setOnShowListener {
             dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
                 val editor = prefs.edit()
+
                 if (m3uRadio.isChecked) {
                     val link = m3uInput.text.toString().trim()
+                    val subscriptionName = m3uNameInput.text.toString().trim()
+
+                    if (subscriptionName.isBlank()) {
+                        m3uNameInput.error = "أدخل اسم الاشتراك"
+                        return@setOnClickListener
+                    }
+
                     if (link.isBlank()) {
                         m3uInput.error = "أدخل رابط M3U"
                         return@setOnClickListener
                     }
+
                     if (!link.startsWith("http://") && !link.startsWith("https://")) {
                         m3uInput.error = "الرابط يجب أن يبدأ بـ http أو https"
                         return@setOnClickListener
                     }
+
+                    val items = getM3uSubscriptions()
+                    val activeId = prefs.getString("active_m3u_id", "") ?: ""
+                    val index = items.indexOfFirst { it.id == activeId }
+
+                    val subscription = if (index >= 0) {
+                        items[index].copy(
+                            name = subscriptionName,
+                            url = link
+                        ).also {
+                            items[index] = it
+                        }
+                    } else {
+                        M3uSubscription(
+                            System.currentTimeMillis().toString(),
+                            subscriptionName,
+                            link
+                        ).also {
+                            items.add(it)
+                        }
+                    }
+
+                    saveM3uSubscriptions(items)
+
                     editor.putString("type", "m3u")
-                    editor.putString("m3u_url", link)
+                        .putString("m3u_url", link)
+                        .putString("active_m3u_id", subscription.id)
+                        .apply()
+
                 } else {
                     val server = serverInput.text.toString().trim().trimEnd('/')
                     val username = userInput.text.toString().trim()
                     val password = passInput.text.toString().trim()
+
                     if (server.isBlank() || username.isBlank() || password.isBlank()) {
                         Toast.makeText(this, "أكمل بيانات Xtream Codes", Toast.LENGTH_SHORT).show()
                         return@setOnClickListener
                     }
+
                     if (!server.startsWith("http://") && !server.startsWith("https://")) {
                         serverInput.error = "أدخل رابط السيرفر كاملاً"
                         return@setOnClickListener
                     }
+
                     editor.putString("type", "xtream")
-                    editor.putString("server", server)
-                    editor.putString("username", username)
-                    editor.putString("password", password)
+                        .putString("server", server)
+                        .putString("username", username)
+                        .putString("password", password)
+                        .apply()
                 }
-                editor.apply()
+
                 dialog.dismiss()
                 iptvItems.clear()
                 loadSavedIptv()
@@ -610,27 +983,48 @@ class MainActivity : Activity() {
             dialog.getButton(AlertDialog.BUTTON_NEUTRAL).setOnClickListener {
                 AlertDialog.Builder(this)
                     .setTitle("مسح بيانات IPTV")
-                    .setMessage("هل تريد مسح بيانات الاشتراك المحفوظة؟")
+                    .setMessage("هل تريد مسح بيانات الاشتراك النشط فقط؟")
                     .setPositiveButton("مسح") { _, _ ->
-                        prefs.edit().remove("type").remove("m3u_url")
-                            .remove("server").remove("username").remove("password")
-                            .apply()
+                        if (savedIptvType() == "m3u") {
+                            val activeId = prefs.getString("active_m3u_id", "") ?: ""
+                            val updated = getM3uSubscriptions()
+                                .filter { it.id != activeId }
+
+                            saveM3uSubscriptions(updated)
+
+                            prefs.edit()
+                                .remove("active_m3u_id")
+                                .remove("m3u_url")
+                                .remove("type")
+                                .apply()
+                        } else {
+                            prefs.edit()
+                                .remove("type")
+                                .remove("server")
+                                .remove("username")
+                                .remove("password")
+                                .apply()
+                        }
+
                         iptvItems.clear()
-                        Toast.makeText(this, "تم مسح بيانات الاشتراك", Toast.LENGTH_SHORT).show()
+                        Toast.makeText(this, "تم مسح الاشتراك النشط", Toast.LENGTH_SHORT).show()
                         dialog.dismiss()
                     }
                     .setNegativeButton("إلغاء", null)
                     .show()
             }
         }
+
         dialog.show()
     }
 
     private fun loadSavedIptv() {
         if (iptvLoading) return
+
         val type = savedIptvType()
+
         if (type.isBlank()) {
-            showIptvSettings()
+            showM3uSubscriptions()
             return
         }
 
@@ -642,10 +1036,12 @@ class MainActivity : Activity() {
                 if (type == "m3u") {
                     val link = prefs.getString("m3u_url", "") ?: ""
                     val parsed = parseM3u(downloadText(link))
+
                     runOnUiThread {
                         iptvItems.clear()
                         iptvItems.addAll(parsed)
                         iptvLoading = false
+
                         if (iptvItems.isEmpty()) {
                             showIptvMessage("لم يتم العثور على قنوات في ملف M3U. تأكد من الرابط.")
                         } else {
@@ -669,6 +1065,7 @@ class MainActivity : Activity() {
         connection.connectTimeout = 20000
         connection.readTimeout = 30000
         connection.setRequestProperty("User-Agent", "DIDA-TV/1.0")
+
         return try {
             if (connection.responseCode !in 200..299) {
                 throw Exception("HTTP ${connection.responseCode}")
@@ -687,28 +1084,36 @@ class MainActivity : Activity() {
 
         text.lineSequence().forEach { raw ->
             val line = raw.trim()
+
             if (line.startsWith("#EXTINF", true)) {
                 val comma = line.lastIndexOf(',')
                 name = if (comma >= 0) line.substring(comma + 1).trim() else "قناة"
+
                 group = Regex("""group-title=["']([^"']*)["']""")
                     .find(line)?.groupValues?.getOrNull(1)?.ifBlank { "قنوات عامة" }
                     ?: "قنوات عامة"
+
                 logo = Regex("""tvg-logo=["']([^"']*)["']""")
                     .find(line)?.groupValues?.getOrNull(1) ?: ""
+
             } else if (line.isNotBlank() && !line.startsWith("#")) {
                 if (line.startsWith("http://") || line.startsWith("https://")) {
-                    result.add(IptvItem(
-                        name = name.ifBlank { "قناة ${result.size + 1}" },
-                        url = line,
-                        group = group,
-                        logo = logo
-                    ))
+                    result.add(
+                        IptvItem(
+                            name = name.ifBlank { "قناة ${result.size + 1}" },
+                            url = line,
+                            group = group,
+                            logo = logo
+                        )
+                    )
                 }
+
                 name = ""
                 group = "قنوات عامة"
                 logo = ""
             }
         }
+
         return result
     }
 
@@ -735,6 +1140,7 @@ class MainActivity : Activity() {
         try {
             val auth = JSONObject(xtreamJson())
             val userInfo = auth.optJSONObject("user_info")
+
             if (userInfo == null ||
                 userInfo.optString("auth") == "0" ||
                 userInfo.optString("status").equals("Disabled", true)
@@ -746,12 +1152,15 @@ class MainActivity : Activity() {
             val liveStreams = JSONArray(xtreamJson("get_live_streams"))
 
             val categories = mutableListOf<IptvCategory>()
+
             for (i in 0 until liveCategories.length()) {
                 val c = liveCategories.optJSONObject(i) ?: continue
-                categories.add(IptvCategory(
-                    c.optString("category_id"),
-                    c.optString("category_name", "قنوات")
-                ))
+                categories.add(
+                    IptvCategory(
+                        c.optString("category_id"),
+                        c.optString("category_name", "قنوات")
+                    )
+                )
             }
 
             val items = mutableListOf<IptvItem>()
@@ -766,14 +1175,17 @@ class MainActivity : Activity() {
                 val categoryName = categories.find { it.id == categoryId }?.name ?: "قنوات عامة"
                 val extension = c.optString("container_extension").ifBlank { "ts" }
                 val streamUrl = "$server/live/${encoded(user)}/${encoded(pass)}/$id.$extension"
-                items.add(IptvItem(
-                    name = c.optString("name", "قناة"),
-                    url = streamUrl,
-                    group = categoryName,
-                    logo = c.optString("stream_icon"),
-                    type = "live",
-                    id = id
-                ))
+
+                items.add(
+                    IptvItem(
+                        name = c.optString("name", "قناة"),
+                        url = streamUrl,
+                        group = categoryName,
+                        logo = c.optString("stream_icon"),
+                        type = "live",
+                        id = id
+                    )
+                )
             }
 
             runOnUiThread {
@@ -782,12 +1194,14 @@ class MainActivity : Activity() {
                 iptvCategories.clear()
                 iptvCategories.addAll(categories)
                 iptvLoading = false
+
                 if (iptvItems.isEmpty()) {
                     showIptvMessage("لم يتم العثور على قنوات مباشرة في الاشتراك.")
                 } else {
                     showIptvBrowser("live")
                 }
             }
+
         } catch (e: Exception) {
             runOnUiThread {
                 iptvLoading = false
@@ -799,38 +1213,47 @@ class MainActivity : Activity() {
     private fun loadXtreamVod() {
         iptvLoading = true
         showIptvLoading()
+
         Thread {
             try {
                 val categories = JSONArray(xtreamJson("get_vod_categories"))
                 val streams = JSONArray(xtreamJson("get_vod_streams"))
                 val cats = mutableMapOf<String, String>()
+
                 for (i in 0 until categories.length()) {
                     val c = categories.optJSONObject(i) ?: continue
                     cats[c.optString("category_id")] = c.optString("category_name")
                 }
+
                 val server = prefs.getString("server", "") ?: ""
                 val user = prefs.getString("username", "") ?: ""
                 val pass = prefs.getString("password", "") ?: ""
                 val result = mutableListOf<IptvItem>()
+
                 for (i in 0 until streams.length()) {
                     val c = streams.optJSONObject(i) ?: continue
                     val id = c.optString("stream_id")
                     val ext = c.optString("container_extension").ifBlank { "mp4" }
-                    result.add(IptvItem(
-                        c.optString("name", "فيلم"),
-                        "$server/movie/${encoded(user)}/${encoded(pass)}/$id.$ext",
-                        cats[c.optString("category_id")] ?: "أفلام",
-                        c.optString("stream_icon"),
-                        "vod",
-                        id
-                    ))
+
+                    result.add(
+                        IptvItem(
+                            c.optString("name", "فيلم"),
+                            "$server/movie/${encoded(user)}/${encoded(pass)}/$id.$ext",
+                            cats[c.optString("category_id")] ?: "أفلام",
+                            c.optString("stream_icon"),
+                            "vod",
+                            id
+                        )
+                    )
                 }
+
                 runOnUiThread {
                     iptvItems.clear()
                     iptvItems.addAll(result)
                     iptvLoading = false
                     showIptvBrowser("vod")
                 }
+
             } catch (e: Exception) {
                 runOnUiThread {
                     iptvLoading = false
@@ -843,33 +1266,42 @@ class MainActivity : Activity() {
     private fun loadXtreamSeries() {
         iptvLoading = true
         showIptvLoading()
+
         Thread {
             try {
                 val categories = JSONArray(xtreamJson("get_series_categories"))
                 val streams = JSONArray(xtreamJson("get_series"))
                 val cats = mutableMapOf<String, String>()
+
                 for (i in 0 until categories.length()) {
                     val c = categories.optJSONObject(i) ?: continue
                     cats[c.optString("category_id")] = c.optString("category_name")
                 }
+
                 val result = mutableListOf<IptvItem>()
+
                 for (i in 0 until streams.length()) {
                     val c = streams.optJSONObject(i) ?: continue
-                    result.add(IptvItem(
-                        c.optString("name", "مسلسل"),
-                        "",
-                        cats[c.optString("category_id")] ?: "مسلسلات",
-                        c.optString("cover"),
-                        "series",
-                        c.optString("series_id")
-                    ))
+
+                    result.add(
+                        IptvItem(
+                            c.optString("name", "مسلسل"),
+                            "",
+                            cats[c.optString("category_id")] ?: "مسلسلات",
+                            c.optString("cover"),
+                            "series",
+                            c.optString("series_id")
+                        )
+                    )
                 }
+
                 runOnUiThread {
                     iptvItems.clear()
                     iptvItems.addAll(result)
                     iptvLoading = false
                     showIptvBrowser("series")
                 }
+
             } catch (e: Exception) {
                 runOnUiThread {
                     iptvLoading = false
@@ -882,15 +1314,21 @@ class MainActivity : Activity() {
     private fun loadSeriesEpisodes(series: IptvItem) {
         iptvLoading = true
         showIptvLoading()
+
         Thread {
             try {
-                val json = JSONObject(xtreamJson("get_series_info&series_id=${encoded(series.id)}"))
+                val json = JSONObject(
+                    xtreamJson("get_series_info&series_id=${encoded(series.id)}")
+                )
+
                 val episodes = json.optJSONObject("episodes") ?: JSONObject()
                 val result = mutableListOf<IptvItem>()
                 val keys = episodes.keys()
+
                 while (keys.hasNext()) {
                     val seasonKey = keys.next()
                     val season = episodes.optJSONArray(seasonKey) ?: continue
+
                     for (i in 0 until season.length()) {
                         val ep = season.optJSONObject(i) ?: continue
                         val id = ep.optString("id")
@@ -898,21 +1336,26 @@ class MainActivity : Activity() {
                         val server = prefs.getString("server", "") ?: ""
                         val user = prefs.getString("username", "") ?: ""
                         val pass = prefs.getString("password", "") ?: ""
-                        result.add(IptvItem(
-                            ep.optString("title", "حلقة ${i + 1}"),
-                            "$server/series/${encoded(user)}/${encoded(pass)}/$id.$ext",
-                            "الموسم $seasonKey",
-                            ep.optString("info").let { "" },
-                            "episode",
-                            id
-                        ))
+
+                        result.add(
+                            IptvItem(
+                                ep.optString("title", "حلقة ${i + 1}"),
+                                "$server/series/${encoded(user)}/${encoded(pass)}/$id.$ext",
+                                "الموسم $seasonKey",
+                                "",
+                                "episode",
+                                id
+                            )
+                        )
                     }
                 }
+
                 runOnUiThread {
                     iptvLoading = false
                     if (result.isEmpty()) showIptvMessage("لا توجد حلقات متاحة.")
                     else showIptvItemList(series.name, result)
                 }
+
             } catch (e: Exception) {
                 runOnUiThread {
                     iptvLoading = false
@@ -932,12 +1375,14 @@ class MainActivity : Activity() {
             gravity = Gravity.CENTER
             setBackgroundColor(Color.rgb(5, 10, 22))
         }
+
         val text = TextView(this).apply {
             text = "جاري تحميل Dida IPTV..."
             textSize = 21f
             setTextColor(Color.WHITE)
             gravity = Gravity.CENTER
         }
+
         val progress = ProgressBar(this)
         box.addView(progress)
         box.addView(text)
@@ -949,36 +1394,52 @@ class MainActivity : Activity() {
             .setTitle("Dida IPTV")
             .setMessage(message)
             .setPositiveButton("حسنًا", null)
-            .setNeutralButton("الإعدادات") { _, _ -> showIptvSettings() }
+            .setNeutralButton("الإعدادات") { _, _ ->
+                if (savedIptvType() == "m3u") showM3uSubscriptions()
+                else showIptvSettings()
+            }
             .show()
     }
 
     private fun showIptvOverlay(view: View) {
         closePopupWebView()
+
         if (::webView.isInitialized) {
             webView.stopLoading()
             webView.visibility = View.GONE
         }
+
         homeScreen.visibility = View.GONE
         iptvOverlay?.let { (it.parent as? ViewGroup)?.removeView(it) }
+
         val overlay = FrameLayout(this).apply {
             setBackgroundColor(Color.rgb(5, 10, 22))
-            addView(view, FrameLayout.LayoutParams(
+            addView(
+                view,
+                FrameLayout.LayoutParams(
+                    FrameLayout.LayoutParams.MATCH_PARENT,
+                    FrameLayout.LayoutParams.MATCH_PARENT
+                )
+            )
+        }
+
+        iptvOverlay = overlay
+
+        rootContainer.addView(
+            overlay,
+            FrameLayout.LayoutParams(
                 FrameLayout.LayoutParams.MATCH_PARENT,
                 FrameLayout.LayoutParams.MATCH_PARENT
-            ))
-        }
-        iptvOverlay = overlay
-        rootContainer.addView(overlay, FrameLayout.LayoutParams(
-            FrameLayout.LayoutParams.MATCH_PARENT,
-            FrameLayout.LayoutParams.MATCH_PARENT
-        ))
+            )
+        )
+
         overlay.bringToFront()
         overlay.requestFocus()
     }
 
     private fun showIptvBrowser(section: String) {
         iptvCurrentSection = section
+
         val outer = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setBackgroundColor(Color.rgb(5, 10, 22))
@@ -1002,6 +1463,7 @@ class MainActivity : Activity() {
             setTextColor(Color.rgb(65, 220, 245))
             typeface = Typeface.DEFAULT_BOLD
         }
+
         val settings = TextView(this).apply {
             text = "⚙ الإعدادات"
             textSize = 14f
@@ -1009,8 +1471,12 @@ class MainActivity : Activity() {
             gravity = Gravity.CENTER
             setPadding(dp(12), dp(10), dp(12), dp(10))
             isFocusable = true
-            setOnClickListener { showIptvSettings() }
+            setOnClickListener {
+                if (savedIptvType() == "m3u") showM3uSubscriptions()
+                else showIptvSettings()
+            }
         }
+
         header.addView(title, LinearLayout.LayoutParams(0, dp(48), 1f))
         header.addView(settings)
         outer.addView(header)
@@ -1020,6 +1486,7 @@ class MainActivity : Activity() {
             gravity = Gravity.CENTER
             setPadding(dp(8), dp(5), dp(8), dp(5))
         }
+
         fun addTab(label: String, target: String) {
             val button = TextView(this).apply {
                 text = label
@@ -1034,28 +1501,37 @@ class MainActivity : Activity() {
                     else Color.rgb(22, 37, 57),
                     Color.rgb(0, 190, 225)
                 )
+
                 setOnClickListener {
                     when (target) {
                         "live" -> {
                             if (savedIptvType() == "xtream") loadSavedIptv()
                             else showIptvBrowser("live")
                         }
+
                         "vod" -> {
                             if (savedIptvType() == "xtream") loadXtreamVod()
                             else showIptvMessage("قسم الأفلام متاح في اشتراكات Xtream Codes.")
                         }
+
                         "series" -> {
                             if (savedIptvType() == "xtream") loadXtreamSeries()
                             else showIptvMessage("قسم المسلسلات متاح في اشتراكات Xtream Codes.")
                         }
+
                         "favorites" -> showIptvBrowser("favorites")
                     }
                 }
             }
-            tabs.addView(button, LinearLayout.LayoutParams(0, dp(44), 1f).apply {
-                setMargins(dp(4), 0, dp(4), 0)
-            })
+
+            tabs.addView(
+                button,
+                LinearLayout.LayoutParams(0, dp(44), 1f).apply {
+                    setMargins(dp(4), 0, dp(4), 0)
+                }
+            )
         }
+
         addTab("📡 مباشر", "live")
         addTab("🎬 أفلام", "vod")
         addTab("📺 مسلسلات", "series")
@@ -1070,13 +1546,17 @@ class MainActivity : Activity() {
         }
 
         val categoryScroll = ScrollView(this)
+
         val categoryBox = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(8), dp(8), dp(8), dp(8))
         }
+
         val categories = when (section) {
             "favorites" -> listOf("المفضلة")
-            else -> iptvItems.map { it.group }.distinct().ifEmpty { listOf("كل القنوات") }
+            else -> iptvItems.map { it.group }.distinct().ifEmpty {
+                listOf("كل القنوات")
+            }
         }
 
         categories.forEach { category ->
@@ -1088,22 +1568,40 @@ class MainActivity : Activity() {
                 isFocusable = true
                 isClickable = true
                 setPadding(dp(8), dp(12), dp(8), dp(12))
-                background = roundedBg(Color.rgb(17, 34, 54), Color.rgb(35, 90, 120))
+                background = roundedBg(
+                    Color.rgb(17, 34, 54),
+                    Color.rgb(35, 90, 120)
+                )
                 setOnClickListener {
                     showIptvItemsIn(body, section, category)
                 }
             }
-            categoryBox.addView(b, LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT, dp(48)
-            ).apply { bottomMargin = dp(5) })
+
+            categoryBox.addView(
+                b,
+                LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT,
+                    dp(48)
+                ).apply {
+                    bottomMargin = dp(5)
+                }
+            )
         }
+
         categoryScroll.addView(categoryBox)
-        body.addView(categoryScroll, LinearLayout.LayoutParams(dp(210),
-            LinearLayout.LayoutParams.MATCH_PARENT))
+
+        body.addView(
+            categoryScroll,
+            LinearLayout.LayoutParams(dp(210), LinearLayout.LayoutParams.MATCH_PARENT)
+        )
 
         val itemArea = FrameLayout(this)
-        body.addView(itemArea, LinearLayout.LayoutParams(0,
-            LinearLayout.LayoutParams.MATCH_PARENT, 1f))
+
+        body.addView(
+            itemArea,
+            LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f)
+        )
+
         outer.addView(body)
 
         val footer = TextView(this).apply {
@@ -1113,6 +1611,7 @@ class MainActivity : Activity() {
             gravity = Gravity.CENTER
             setPadding(0, dp(6), 0, dp(6))
         }
+
         outer.addView(footer)
 
         showIptvOverlay(outer)
@@ -1128,11 +1627,17 @@ class MainActivity : Activity() {
         area.removeAllViews()
 
         val list = when (section) {
-            "favorites" -> iptvItems.filter { iptvFavorites.contains(it.url.ifBlank { it.id }) }
-            else -> iptvItems.filter { category == "كل القنوات" || it.group == category }
+            "favorites" -> iptvItems.filter {
+                iptvFavorites.contains(it.url.ifBlank { it.id })
+            }
+
+            else -> iptvItems.filter {
+                category == "كل القنوات" || it.group == category
+            }
         }
 
         val scroll = ScrollView(this)
+
         val rows = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(12), dp(8), dp(12), dp(8))
@@ -1143,9 +1648,13 @@ class MainActivity : Activity() {
                 orientation = LinearLayout.HORIZONTAL
                 gravity = Gravity.CENTER_VERTICAL
                 setPadding(dp(10), dp(5), dp(10), dp(5))
-                background = roundedBg(Color.rgb(13, 28, 46), Color.rgb(35, 75, 105))
+                background = roundedBg(
+                    Color.rgb(13, 28, 46),
+                    Color.rgb(35, 75, 105)
+                )
                 isFocusable = true
                 isClickable = true
+
                 setOnClickListener {
                     when (item.type) {
                         "series" -> loadSeriesEpisodes(item)
@@ -1163,24 +1672,37 @@ class MainActivity : Activity() {
             }
 
             val favKey = item.url.ifBlank { item.id }
+
             val fav = TextView(this).apply {
                 text = if (iptvFavorites.contains(favKey)) "★" else "☆"
                 textSize = 24f
                 setTextColor(Color.YELLOW)
                 gravity = Gravity.CENTER
                 isFocusable = true
+
                 setOnClickListener {
                     if (!iptvFavorites.add(favKey)) iptvFavorites.remove(favKey)
-                    prefs.edit().putStringSet("favorites", iptvFavorites).apply()
+
+                    prefs.edit()
+                        .putStringSet("favorites", iptvFavorites)
+                        .apply()
+
                     text = if (iptvFavorites.contains(favKey)) "★" else "☆"
                 }
             }
 
             row.addView(name, LinearLayout.LayoutParams(0, dp(52), 1f))
             row.addView(fav, LinearLayout.LayoutParams(dp(48), dp(52)))
-            rows.addView(row, LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT, dp(62)
-            ).apply { bottomMargin = dp(7) })
+
+            rows.addView(
+                row,
+                LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT,
+                    dp(62)
+                ).apply {
+                    bottomMargin = dp(7)
+                }
+            )
         }
 
         if (list.isEmpty()) {
@@ -1190,20 +1712,30 @@ class MainActivity : Activity() {
                 setTextColor(Color.WHITE)
                 gravity = Gravity.CENTER
             }
-            rows.addView(empty, LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT, dp(160)
-            ))
+
+            rows.addView(
+                empty,
+                LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT,
+                    dp(160)
+                )
+            )
         }
 
         scroll.addView(rows)
-        area.addView(scroll, FrameLayout.LayoutParams(
-            FrameLayout.LayoutParams.MATCH_PARENT,
-            FrameLayout.LayoutParams.MATCH_PARENT
-        ))
+
+        area.addView(
+            scroll,
+            FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT,
+                FrameLayout.LayoutParams.MATCH_PARENT
+            )
+        )
     }
 
     private fun showIptvItemList(title: String, items: List<IptvItem>) {
         val labels = items.map { it.name }.toTypedArray()
+
         AlertDialog.Builder(this)
             .setTitle(title)
             .setItems(labels) { _, which ->
@@ -1227,7 +1759,9 @@ class MainActivity : Activity() {
 
     private fun playIptvItem(item: IptvItem) {
         if (item.url.isBlank()) return
+
         iptvCurrentItem = item
+
         val player = iptvPlayer ?: ExoPlayer.Builder(this).build().also {
             iptvPlayer = it
         }
@@ -1242,6 +1776,7 @@ class MainActivity : Activity() {
             this.player = player
             setShowBuffering(PlayerView.SHOW_BUFFERING_WHEN_PLAYING)
         }
+
         iptvPlayerView = playerView
 
         val titleBar = TextView(this).apply {
@@ -1253,13 +1788,22 @@ class MainActivity : Activity() {
             setPadding(dp(10), dp(8), dp(10), dp(8))
         }
 
-        screen.addView(playerView, FrameLayout.LayoutParams(
-            FrameLayout.LayoutParams.MATCH_PARENT,
-            FrameLayout.LayoutParams.MATCH_PARENT
-        ))
-        screen.addView(titleBar, FrameLayout.LayoutParams(
-            FrameLayout.LayoutParams.MATCH_PARENT, dp(48), Gravity.TOP
-        ))
+        screen.addView(
+            playerView,
+            FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT,
+                FrameLayout.LayoutParams.MATCH_PARENT
+            )
+        )
+
+        screen.addView(
+            titleBar,
+            FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT,
+                dp(48),
+                Gravity.TOP
+            )
+        )
 
         showIptvOverlay(screen)
 
@@ -1267,6 +1811,7 @@ class MainActivity : Activity() {
             player.setMediaItem(MediaItem.fromUri(Uri.parse(item.url)))
             player.prepare()
             player.playWhenReady = true
+
             player.addListener(object : Player.Listener {
                 override fun onPlayerError(error: androidx.media3.common.PlaybackException) {
                     runOnUiThread {
@@ -1278,9 +1823,15 @@ class MainActivity : Activity() {
                     }
                 }
             })
+
             playerView.requestFocus()
+
         } catch (e: Exception) {
-            Toast.makeText(this, "خطأ في تشغيل القناة: ${e.message}", Toast.LENGTH_LONG).show()
+            Toast.makeText(
+                this,
+                "خطأ في تشغيل القناة: ${e.message}",
+                Toast.LENGTH_LONG
+            ).show()
         }
     }
 
@@ -1294,9 +1845,11 @@ class MainActivity : Activity() {
 
     private fun closeIptvOverlay() {
         closeIptvPlayer()
+
         iptvOverlay?.let {
             (it.parent as? ViewGroup)?.removeView(it)
         }
+
         iptvOverlay = null
         homeScreen.visibility = View.VISIBLE
     }
@@ -1311,8 +1864,12 @@ class MainActivity : Activity() {
         iptvFavorites = prefs.getStringSet("favorites", emptySet())
             ?.toMutableSet() ?: mutableSetOf()
 
+        // Automatically migrate an old saved M3U subscription.
+        getM3uSubscriptions()
+
         window.statusBarColor = Color.rgb(5, 10, 22)
         window.navigationBarColor = Color.rgb(5, 10, 22)
+
         window.setFlags(
             WindowManager.LayoutParams.FLAG_HARDWARE_ACCELERATED,
             WindowManager.LayoutParams.FLAG_HARDWARE_ACCELERATED
@@ -1364,9 +1921,14 @@ class MainActivity : Activity() {
 
         header.addView(title)
         header.addView(subtitle)
-        content.addView(header, LinearLayout.LayoutParams(
-            LinearLayout.LayoutParams.MATCH_PARENT, dp(76)
-        ))
+
+        content.addView(
+            header,
+            LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                dp(76)
+            )
+        )
 
         val moviesButton = createMenuCard("🎬", "Dida Movies", "MOVIES & CINEMA")
         val showsButton = createMenuCard("📺", "Dida Shows", "SERIES & SHOWS")
@@ -1375,35 +1937,86 @@ class MainActivity : Activity() {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER
         }
-        topRow.addView(moviesButton, LinearLayout.LayoutParams(0, dp(112), 1f).apply {
-            marginEnd = dp(9)
-        })
-        topRow.addView(showsButton, LinearLayout.LayoutParams(0, dp(112), 1f).apply {
-            marginStart = dp(9)
-        })
-        content.addView(topRow, LinearLayout.LayoutParams(
-            LinearLayout.LayoutParams.MATCH_PARENT, dp(112)
-        ).apply { topMargin = dp(10) })
 
-        val liveButton = createMenuCard("📡", "Dida Live", "LIVE TV & SPORTS CHANNELS")
-        content.addView(liveButton, LinearLayout.LayoutParams(
-            LinearLayout.LayoutParams.MATCH_PARENT, dp(68)
-        ).apply { topMargin = dp(10) })
+        topRow.addView(
+            moviesButton,
+            LinearLayout.LayoutParams(0, dp(112), 1f).apply {
+                marginEnd = dp(9)
+            }
+        )
 
-        val iptvButton = createMenuCard("📺", "Dida IPTV", "M3U PLAYLIST & XTREAM CODES")
-        content.addView(iptvButton, LinearLayout.LayoutParams(
-            LinearLayout.LayoutParams.MATCH_PARENT, dp(68)
-        ).apply { topMargin = dp(9) })
+        topRow.addView(
+            showsButton,
+            LinearLayout.LayoutParams(0, dp(112), 1f).apply {
+                marginStart = dp(9)
+            }
+        )
 
-        val alwanButton = createMenuCard("🏆", "Alwan Sports", "SPORTS STREAMING")
-        content.addView(alwanButton, LinearLayout.LayoutParams(
-            LinearLayout.LayoutParams.MATCH_PARENT, dp(68)
-        ).apply { topMargin = dp(9) })
+        content.addView(
+            topRow,
+            LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                dp(112)
+            ).apply {
+                topMargin = dp(10)
+            }
+        )
 
-        homeScreen.addView(content, FrameLayout.LayoutParams(
-            FrameLayout.LayoutParams.MATCH_PARENT,
-            FrameLayout.LayoutParams.MATCH_PARENT
-        ))
+        val liveButton = createMenuCard(
+            "📡",
+            "Dida Live",
+            "LIVE TV & SPORTS CHANNELS"
+        )
+
+        content.addView(
+            liveButton,
+            LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                dp(68)
+            ).apply {
+                topMargin = dp(10)
+            }
+        )
+
+        val iptvButton = createMenuCard(
+            "📺",
+            "Dida IPTV",
+            "M3U PLAYLIST & XTREAM CODES"
+        )
+
+        content.addView(
+            iptvButton,
+            LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                dp(68)
+            ).apply {
+                topMargin = dp(9)
+            }
+        )
+
+        val alwanButton = createMenuCard(
+            "🏆",
+            "Alwan Sports",
+            "SPORTS STREAMING"
+        )
+
+        content.addView(
+            alwanButton,
+            LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                dp(68)
+            ).apply {
+                topMargin = dp(9)
+            }
+        )
+
+        homeScreen.addView(
+            content,
+            FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT,
+                FrameLayout.LayoutParams.MATCH_PARENT
+            )
+        )
 
         vpnButton = TextView(this).apply {
             id = View.generateViewId()
@@ -1416,6 +2029,7 @@ class MainActivity : Activity() {
             isFocusableInTouchMode = true
             isClickable = true
             contentDescription = "VPN connection"
+
             background = GradientDrawable().apply {
                 shape = GradientDrawable.OVAL
                 setColor(Color.rgb(18, 32, 55))
@@ -1423,17 +2037,22 @@ class MainActivity : Activity() {
             }
         }
 
-        homeScreen.addView(vpnButton, FrameLayout.LayoutParams(dp(50), dp(50)).apply {
-            gravity = Gravity.TOP or Gravity.START
-            leftMargin = dp(12)
-            topMargin = dp(12)
-        })
+        homeScreen.addView(
+            vpnButton,
+            FrameLayout.LayoutParams(dp(50), dp(50)).apply {
+                gravity = Gravity.TOP or Gravity.START
+                leftMargin = dp(12)
+                topMargin = dp(12)
+            }
+        )
 
         vpnButton.setOnClickListener { toggleVpn() }
+
         vpnButton.setOnLongClickListener {
             chooseWireGuardConfig()
             true
         }
+
         updateVpnButton()
 
         webView = WebView(this).apply {
@@ -1443,14 +2062,22 @@ class MainActivity : Activity() {
             webViewClient = createWebViewClient()
         }
 
-        rootContainer.addView(homeScreen, FrameLayout.LayoutParams(
-            FrameLayout.LayoutParams.MATCH_PARENT,
-            FrameLayout.LayoutParams.MATCH_PARENT
-        ))
-        rootContainer.addView(webView, FrameLayout.LayoutParams(
-            FrameLayout.LayoutParams.MATCH_PARENT,
-            FrameLayout.LayoutParams.MATCH_PARENT
-        ))
+        rootContainer.addView(
+            homeScreen,
+            FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT,
+                FrameLayout.LayoutParams.MATCH_PARENT
+            )
+        )
+
+        rootContainer.addView(
+            webView,
+            FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT,
+                FrameLayout.LayoutParams.MATCH_PARENT
+            )
+        )
+
         setContentView(rootContainer)
 
         moviesButton.setOnClickListener { openSection(moviesUrl) }
@@ -1475,8 +2102,10 @@ class MainActivity : Activity() {
 
     override fun onConfigurationChanged(newConfig: Configuration) {
         super.onConfigurationChanged(newConfig)
+
         if (::rootContainer.isInitialized) rootContainer.requestLayout()
         if (::webView.isInitialized) webView.requestLayout()
+
         popupWebView?.requestLayout()
         fullscreenContainer?.requestLayout()
     }
@@ -1490,6 +2119,7 @@ class MainActivity : Activity() {
         titleText: String,
         subtitleText: String
     ): LinearLayout {
+
         val card = LinearLayout(this).apply {
             id = View.generateViewId()
             orientation = LinearLayout.HORIZONTAL
@@ -1533,17 +2163,25 @@ class MainActivity : Activity() {
 
         labels.addView(title)
         labels.addView(subtitle)
+
         card.addView(icon, LinearLayout.LayoutParams(dp(52), dp(58)))
-        card.addView(labels, LinearLayout.LayoutParams(
-            LinearLayout.LayoutParams.WRAP_CONTENT,
-            LinearLayout.LayoutParams.WRAP_CONTENT
-        ).apply { marginStart = dp(8) })
+
+        card.addView(
+            labels,
+            LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.WRAP_CONTENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            ).apply {
+                marginStart = dp(8)
+            }
+        )
 
         card.setOnFocusChangeListener { view, focused ->
             view.background = createMenuCardBackground(focused)
             view.scaleX = if (focused) 1.035f else 1f
             view.scaleY = if (focused) 1.035f else 1f
         }
+
         return card
     }
 
@@ -1551,10 +2189,14 @@ class MainActivity : Activity() {
         GradientDrawable().apply {
             shape = GradientDrawable.RECTANGLE
             cornerRadius = dp(16).toFloat()
-            setColor(if (focused) Color.rgb(19, 48, 70) else Color.rgb(12, 25, 43))
+            setColor(
+                if (focused) Color.rgb(19, 48, 70)
+                else Color.rgb(12, 25, 43)
+            )
             setStroke(
                 if (focused) dp(3) else dp(1),
-                if (focused) Color.rgb(80, 235, 255) else Color.rgb(35, 125, 155)
+                if (focused) Color.rgb(80, 235, 255)
+                else Color.rgb(35, 125, 155)
             )
         }
 
@@ -1564,24 +2206,36 @@ class MainActivity : Activity() {
 
     private fun updateVpnButton() {
         if (!::vpnButton.isInitialized) return
+
         vpnButton.text = when {
             vpnBusy -> "..."
             vpnConnected -> "ON"
             else -> "VPN"
         }
+
         vpnButton.background = GradientDrawable().apply {
             shape = GradientDrawable.OVAL
-            setColor(if (vpnConnected) Color.rgb(0, 125, 90) else Color.rgb(25, 35, 65))
-            setStroke(dp(2), if (vpnConnected) Color.rgb(0, 255, 170) else Color.rgb(0, 212, 160))
+            setColor(
+                if (vpnConnected) Color.rgb(0, 125, 90)
+                else Color.rgb(25, 35, 65)
+            )
+            setStroke(
+                dp(2),
+                if (vpnConnected) Color.rgb(0, 255, 170)
+                else Color.rgb(0, 212, 160)
+            )
         }
     }
 
     private fun toggleVpn() {
         if (vpnBusy) return
+
         if (vpnConnected) disconnectVpn()
         else if (vpnConfigFile.exists() && vpnConfigFile.length() > 0L) {
             requestVpnPermissionAndConnect()
-        } else chooseWireGuardConfig()
+        } else {
+            chooseWireGuardConfig()
+        }
     }
 
     private fun chooseWireGuardConfig() {
@@ -1589,47 +2243,76 @@ class MainActivity : Activity() {
             addCategory(Intent.CATEGORY_OPENABLE)
             type = "*/*"
         }
+
         try {
             startActivityForResult(intent, configPickerRequest)
         } catch (_: Exception) {
-            Toast.makeText(this, "تعذر فتح اختيار الملفات", Toast.LENGTH_LONG).show()
+            Toast.makeText(
+                this,
+                "تعذر فتح اختيار الملفات",
+                Toast.LENGTH_LONG
+            ).show()
         }
     }
 
     private fun requestVpnPermissionAndConnect() {
         val intent = VpnService.prepare(this)
-        if (intent != null) startActivityForResult(intent, vpnPermissionRequest)
-        else connectVpn()
+
+        if (intent != null) {
+            startActivityForResult(intent, vpnPermissionRequest)
+        } else {
+            connectVpn()
+        }
     }
 
     private fun connectVpn() {
         if (vpnBusy) return
+
         if (!vpnConfigFile.exists()) {
             chooseWireGuardConfig()
             return
         }
+
         vpnBusy = true
         updateVpnButton()
+
         Thread {
             try {
-                val config = vpnConfigFile.inputStream().use { Config.parse(it) }
+                val config = vpnConfigFile.inputStream().use {
+                    Config.parse(it)
+                }
+
                 val backend = wireGuardBackend ?: GoBackend(applicationContext).also {
                     wireGuardBackend = it
                 }
-                backend.setState(wireGuardTunnel, Tunnel.State.UP, config)
+
+                backend.setState(
+                    wireGuardTunnel,
+                    Tunnel.State.UP,
+                    config
+                )
+
                 runOnUiThread {
                     vpnConnected = true
                     vpnBusy = false
                     updateVpnButton()
-                    Toast.makeText(this, "تم تشغيل VPN", Toast.LENGTH_SHORT).show()
+
+                    Toast.makeText(
+                        this,
+                        "تم تشغيل VPN",
+                        Toast.LENGTH_SHORT
+                    ).show()
                 }
+
             } catch (e: Exception) {
                 runOnUiThread {
                     vpnConnected = false
                     vpnBusy = false
                     updateVpnButton()
+
                     Toast.makeText(
-                        this, "فشل تشغيل VPN: ${e.message ?: "تحقق من ملف الإعداد"}",
+                        this,
+                        "فشل تشغيل VPN: ${e.message ?: "تحقق من ملف الإعداد"}",
                         Toast.LENGTH_LONG
                     ).show()
                 }
@@ -1639,55 +2322,96 @@ class MainActivity : Activity() {
 
     private fun disconnectVpn() {
         if (vpnBusy) return
+
         vpnBusy = true
         updateVpnButton()
+
         Thread {
             try {
                 val backend = wireGuardBackend ?: GoBackend(applicationContext).also {
                     wireGuardBackend = it
                 }
-                backend.setState(wireGuardTunnel, Tunnel.State.DOWN, null)
+
+                backend.setState(
+                    wireGuardTunnel,
+                    Tunnel.State.DOWN,
+                    null
+                )
+
                 runOnUiThread {
                     vpnConnected = false
                     vpnBusy = false
                     updateVpnButton()
-                    Toast.makeText(this, "تم فصل VPN", Toast.LENGTH_SHORT).show()
+
+                    Toast.makeText(
+                        this,
+                        "تم فصل VPN",
+                        Toast.LENGTH_SHORT
+                    ).show()
                 }
+
             } catch (e: Exception) {
                 runOnUiThread {
                     vpnBusy = false
                     updateVpnButton()
-                    Toast.makeText(this, "تعذر فصل VPN: ${e.message}", Toast.LENGTH_LONG).show()
+
+                    Toast.makeText(
+                        this,
+                        "تعذر فصل VPN: ${e.message}",
+                        Toast.LENGTH_LONG
+                    ).show()
                 }
             }
         }.start()
     }
 
     @Deprecated("Deprecated in Android API")
-    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+    override fun onActivityResult(
+        requestCode: Int,
+        resultCode: Int,
+        data: Intent?
+    ) {
         super.onActivityResult(requestCode, resultCode, data)
+
         if (requestCode == configPickerRequest) {
             if (resultCode != RESULT_OK) return
+
             val uri = data?.data ?: return
+
             try {
-                val bytes = contentResolver.openInputStream(uri)?.use { it.readBytes() }
-                    ?: throw IllegalStateException("تعذر قراءة الملف")
+                val bytes = contentResolver.openInputStream(uri)?.use {
+                    it.readBytes()
+                } ?: throw IllegalStateException("تعذر قراءة الملف")
+
                 Config.parse(ByteArrayInputStream(bytes))
                 vpnConfigFile.writeBytes(bytes)
-                Toast.makeText(this, "تم حفظ ملف VPN داخل التطبيق", Toast.LENGTH_SHORT).show()
+
+                Toast.makeText(
+                    this,
+                    "تم حفظ ملف VPN داخل التطبيق",
+                    Toast.LENGTH_SHORT
+                ).show()
+
                 requestVpnPermissionAndConnect()
+
             } catch (e: Exception) {
                 Toast.makeText(
-                    this, "ملف WireGuard غير صالح: ${e.message}",
+                    this,
+                    "ملف WireGuard غير صالح: ${e.message}",
                     Toast.LENGTH_LONG
                 ).show()
             }
+
         } else if (requestCode == vpnPermissionRequest) {
-            if (resultCode == RESULT_OK) connectVpn()
-            else Toast.makeText(
-                this, "لازم توافق على طلب اتصال VPN لتشغيله",
-                Toast.LENGTH_LONG
-            ).show()
+            if (resultCode == RESULT_OK) {
+                connectVpn()
+            } else {
+                Toast.makeText(
+                    this,
+                    "لازم توافق على طلب اتصال VPN لتشغيله",
+                    Toast.LENGTH_LONG
+                ).show()
+            }
         }
     }
 
@@ -1697,6 +2421,7 @@ class MainActivity : Activity() {
 
     @Suppress("DEPRECATION")
     override fun onBackPressed() {
+
         if (fullscreenView != null) {
             exitFullscreen()
             return
@@ -1713,8 +2438,9 @@ class MainActivity : Activity() {
         }
 
         popupWebView?.let { popup ->
-            if (popup.canGoBack()) popup.goBack()
-            else {
+            if (popup.canGoBack()) {
+                popup.goBack()
+            } else {
                 closePopupWebView()
                 webView.requestFocus()
             }
@@ -1722,15 +2448,22 @@ class MainActivity : Activity() {
         }
 
         if (::webView.isInitialized && webView.visibility == View.VISIBLE) {
-            if (webView.canGoBack()) webView.goBack()
-            else showHome()
-        } else super.onBackPressed()
+            if (webView.canGoBack()) {
+                webView.goBack()
+            } else {
+                showHome()
+            }
+        } else {
+            super.onBackPressed()
+        }
     }
 
     override fun onDestroy() {
         if (fullscreenView != null) exitFullscreen()
+
         closePopupWebView()
         closeIptvPlayer()
+
         iptvPlayer?.release()
         iptvPlayer = null
 
@@ -1743,6 +2476,7 @@ class MainActivity : Activity() {
             webView.loadUrl("about:blank")
             webView.destroy()
         }
+
         super.onDestroy()
     }
 }
