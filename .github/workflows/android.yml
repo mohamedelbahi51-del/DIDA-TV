@@ -1,4 +1,3 @@
-
 name: Build DIDA TV
 
 on:
@@ -14,6 +13,31 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
+
+      - name: Fix IPTV player
+        run: |
+          python3 - <<'EOF'
+          import glob
+
+          path = glob.glob('**/com/didatv/app/MainActivity.kt', recursive=True)[0]
+          code = open(path, encoding='utf-8').read()
+
+          old = 'ExoPlayer.Builder(this).build()'
+          new = ('ExoPlayer.Builder(this).setMediaSourceFactory('
+                 'androidx.media3.exoplayer.source.DefaultMediaSourceFactory(this).setDataSourceFactory('
+                 'androidx.media3.datasource.DefaultHttpDataSource.Factory()'
+                 '.setUserAgent("VLC/3.0.20 LibVLC/3.0.20")'
+                 '.setAllowCrossProtocolRedirects(true))).build()')
+          assert old in code, 'player line not found'
+          code = code.replace(old, new)
+
+          code = code.replace(
+              '${error.errorCodeName}',
+              '${(error.cause as? androidx.media3.datasource.HttpDataSource.InvalidResponseCodeException)?.responseCode ?: error.errorCodeName}')
+
+          open(path, 'w', encoding='utf-8').write(code)
+          print('IPTV player fixed')
+          EOF
 
       - name: Setup Java
         uses: actions/setup-java@v4
