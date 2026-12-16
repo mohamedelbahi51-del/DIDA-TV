@@ -1,3 +1,4 @@
+
 package com.didatv.app
 
 import android.app.Activity
@@ -29,7 +30,6 @@ import java.io.ByteArrayInputStream
 import java.net.HttpURLConnection
 import java.net.URL
 import java.net.URLEncoder
-import java.util.Locale
 
 class MainActivity : Activity() {
 
@@ -115,7 +115,7 @@ class MainActivity : Activity() {
         (value * resources.displayMetrics.density).toInt()
 
     // ==========================================
-    // MOVIES REDESIGN
+    // TV REMOTE FIX
     // ==========================================
 
     private val tvRemoteScript = """
@@ -142,291 +142,6 @@ class MainActivity : Activity() {
             el.click();
           }, true);
         })();
-    """.trimIndent()
-
-    private val moviesRedesignScript = """
-    (function () {
-      if (window.__didaCinemaInstalled) return;
-
-      var categories = [
-        "أفلام 2026","أفلام عربي","أفلام أجنبية","أفلام هندية",
-        "أفلام آسيوية","أفلام تركية","أفلام أنيميشن","أفلام مدبلجة",
-        "رومانسي","دراما","أكشن","كوميدي","رعب","تشويق وإثارة",
-        "مغامرات","جريمة","غموض","خيال علمي","فانتازيا","حروب",
-        "وثائقي","عائلي","تاريخي"
-      ];
-
-      function clean(v) {
-        return (v || "").replace(/\s+/g," ").trim();
-      }
-
-      function imageOf(img) {
-        return img.currentSrc || img.getAttribute("data-src") ||
-          img.getAttribute("data-lazy-src") ||
-          img.getAttribute("data-original") || img.src || "";
-      }
-
-      var movies = [];
-      var seen = {};
-
-      document.querySelectorAll("a[href]").forEach(function(a) {
-        var img = a.querySelector("img");
-        if (!img) return;
-        var href = a.href;
-        var poster = imageOf(img);
-        var title = clean(a.getAttribute("title") ||
-          a.getAttribute("aria-label") || img.alt || a.innerText);
-        if (!href || !poster || !title || seen[href]) return;
-        seen[href] = true;
-        movies.push({title:title,href:href,poster:poster});
-      });
-
-      if (!movies.length) return;
-      window.__didaCinemaInstalled = true;
-
-      var categoryLinks = [];
-      var used = {};
-      document.querySelectorAll("a[href]").forEach(function(a) {
-        if (a.querySelector("img")) return;
-        var name = clean(a.innerText);
-        var match = categories.find(function(c) {
-          return name === c || name.indexOf(c) !== -1;
-        });
-        if (match && !used[match]) {
-          used[match] = true;
-          categoryLinks.push({name:match,href:a.href});
-        }
-      });
-
-      var sections = [];
-      var parents = [];
-      document.querySelectorAll("h1,h2,h3,h4,.section-title,.category-title")
-        .forEach(function(h) {
-          var title = clean(h.innerText);
-          if (!title || title.length > 65) return;
-          var p = h.parentElement, found = null;
-          for (var i=0;i<6 && p;i++,p=p.parentElement) {
-            var n = p.querySelectorAll("a[href] img").length;
-            if (n >= 2 && n <= 100) { found=p; break; }
-          }
-          if (!found || parents.indexOf(found) !== -1) return;
-          parents.push(found);
-          var list=[], local={};
-          found.querySelectorAll("a[href]").forEach(function(a) {
-            var m=movies.find(function(x){return x.href===a.href;});
-            if(m && !local[m.href]) {local[m.href]=true;list.push(m);}
-          });
-          if(list.length) sections.push({title:title,movies:list});
-        });
-
-      if(!sections.length) sections.push({
-        title:"الأفلام المتاحة",movies:movies
-      });
-
-      Array.from(document.body.children).forEach(function(el) {
-        el.style.display="none";
-      });
-
-      var css = `
-        *{box-sizing:border-box}
-        html,body{margin:0!important;padding:0!important;width:100%!important;
-        height:100%!important;overflow:hidden!important;background:#050811!important;
-        color:#fff!important;font-family:Arial,sans-serif!important}
-        #didaCinema{position:fixed;inset:0;z-index:999999;display:flex;
-        background:#050811;color:white;direction:ltr;overflow:hidden}
-        #didaSidebar{width:225px;min-width:225px;height:100%;overflow-y:auto;
-        background:linear-gradient(180deg,#101d32,#080e19);
-        border-right:1px solid #20334e;padding:20px 12px;direction:rtl}
-        .didaLogo{color:#45dfff;font-size:26px;font-weight:900;text-align:center;
-        letter-spacing:2px;padding:12px 0 4px}
-        .didaSubLogo{color:#829ab5;font-size:9px;text-align:center;
-        letter-spacing:2px;margin-bottom:22px}
-        .didaNavTitle{color:#66829f;font-size:12px;font-weight:bold;padding:12px 10px}
-        .didaNav{display:flex;align-items:center;gap:12px;width:100%;min-height:43px;
-        padding:10px 12px;margin:3px 0;border-radius:8px;color:#c4d2e3;
-        font-size:14px;font-weight:bold;text-decoration:none;background:transparent;
-        border:1px solid transparent;cursor:pointer}
-        .didaNav:focus,.didaNav.active{outline:none;color:white;
-        background:linear-gradient(90deg,#07527a,#123d5a);border-color:#00cfff}
-        #didaMain{flex:1;min-width:0;height:100%;overflow-y:auto;overflow-x:hidden;
-        direction:rtl;padding:0 25px 40px;scroll-behavior:smooth}
-        .didaTop{height:65px;display:flex;align-items:center;justify-content:space-between;
-        border-bottom:1px solid #19283d;color:#b8c9dc;font-size:13px;
-        position:sticky;top:0;background:#050811;z-index:10}
-        .didaSearch{width:220px;padding:10px 14px;border-radius:20px;
-        border:1px solid #28405c;background:#111e31;color:white;outline:none}
-        .didaHero{position:relative;height:310px;margin:18px 0 27px;border-radius:17px;
-        overflow:hidden;background:#14243b;background-size:cover;background-position:center 30%;
-        display:flex;align-items:flex-end;direction:rtl;border:1px solid #253d5b}
-        .didaHero:before{content:"";position:absolute;inset:0;
-        background:linear-gradient(0deg,#050811 0%,#050811e8 17%,transparent 85%)}
-        .didaHeroInfo{position:relative;z-index:2;padding:25px 30px;max-width:650px}
-        .didaHeroLabel{display:inline-block;background:#00a9d5;color:white;
-        padding:6px 12px;border-radius:4px;font-size:11px;font-weight:bold;margin-bottom:10px}
-        .didaHero h1{font-size:30px;margin:0 0 10px;font-weight:900}
-        .didaHero p{color:#c0ccdc;font-size:13px;margin:0 0 17px}
-        .didaHero button{border:0;border-radius:6px;padding:12px 25px;
-        font-weight:bold;font-size:14px;cursor:pointer;margin-left:8px}
-        .didaPlay{background:#00bce8;color:#001321}
-        .didaDetails{background:#263951;color:white}
-        .didaSection{margin:25px 0 32px}
-        .didaSectionHead{display:flex;justify-content:space-between;align-items:center;
-        margin-bottom:14px}
-        .didaSectionHead h2{margin:0;font-size:20px;color:white;
-        border-right:4px solid #00cfff;padding-right:12px}
-        .didaSectionHead span{color:#829ab5;font-size:11px}
-        .didaMovieRow{display:flex;gap:14px;overflow-x:auto;padding:9px 5px 17px}
-        .didaMovieCard{flex:0 0 145px;width:145px;min-width:145px;display:block;
-        border-radius:10px;padding:5px;border:1px solid #1c3049;background:#101b2c;
-        color:white;text-decoration:none;cursor:pointer}
-        .didaMovieCard img{width:100%;height:205px;object-fit:cover;display:block;
-        border-radius:7px;background:#1c2b40}
-        .didaMovieCard .movieName{font-size:12px;font-weight:bold;line-height:1.5;
-        padding:9px 4px 5px;height:47px;overflow:hidden;text-align:center;direction:rtl}
-        .didaMovieCard:focus{outline:none;border:3px solid #00d9ff;
-        transform:scale(1.07);box-shadow:0 0 20px #00bfff88;z-index:5}
-        #didaDetailsModal{position:fixed;inset:0;z-index:1000001;display:none;
-        align-items:center;justify-content:center;background:#000d;padding:25px}
-        .didaModalBox{width:min(760px,95%);min-height:300px;display:flex;gap:25px;
-        padding:22px;border:1px solid #34516f;border-radius:16px;background:#101d30;
-        direction:rtl;align-items:center}
-        .didaModalBox img{width:190px;height:270px;object-fit:cover;border-radius:10px}
-        .didaModalInfo{flex:1;min-width:0}
-        .didaModalInfo p{color:#a9bed5;line-height:1.8;font-size:14px}
-        .didaWatch{padding:12px 25px;background:#00bce8;color:#001321;
-        border:0;border-radius:7px;font-weight:bold;cursor:pointer}
-        button:focus,input:focus{outline:3px solid #00d9ff;outline-offset:3px}
-        @media(max-width:850px){#didaSidebar{width:170px;min-width:170px}
-        #didaMain{padding:0 12px 25px}.didaMovieCard{flex-basis:120px;min-width:120px}
-        .didaMovieCard img{height:175px}.didaHero{height:240px}}
-      `;
-
-      var style=document.createElement("style");style.textContent=css;
-      document.head.appendChild(style);
-
-      var app=document.createElement("div");app.id="didaCinema";
-      var sidebar=document.createElement("aside");sidebar.id="didaSidebar";
-      var main=document.createElement("main");main.id="didaMain";
-      app.appendChild(sidebar);app.appendChild(main);document.body.appendChild(app);
-
-      function nav(label,icon,href,active) {
-        var a=document.createElement("a");a.className="didaNav"+(active?" active":"");
-        a.href=href||"#";
-        var i=document.createElement("span");i.textContent=icon;
-        var t=document.createElement("span");t.textContent=label;
-        a.appendChild(i);a.appendChild(t);return a;
-      }
-
-      sidebar.innerHTML='<div class="didaLogo">DIDA CINEMA</div>'+
-        '<div class="didaSubLogo">YOUR MOVIE WORLD</div>'+
-        '<div class="didaNavTitle">القائمة الرئيسية</div>';
-      sidebar.appendChild(nav("الرئيسية","⌂","#",true));
-
-      var icons=["🎬","🇪🇬","🌍","🇮🇳","🌏","🇹🇷","🎨","🎞","❤️","🎭",
-        "⚡","😂","👻","🔥","🧭","🔎","🚀","✨","⚔","📽","👨‍👩‍👧","🏛"];
-      categoryLinks.forEach(function(c) {
-        sidebar.appendChild(nav(c.name,icons[categories.indexOf(c.name)]||"🎬",c.href,false));
-      });
-
-      var library=document.createElement("div");library.className="didaNavTitle";
-      library.textContent="مكتبة الأفلام";sidebar.appendChild(library);
-      var allLink=nav("جميع الأفلام","🎥","#all-movies",false);
-      sidebar.appendChild(allLink);
-
-      var top=document.createElement("div");top.className="didaTop";
-      var topTitle=document.createElement("strong");topTitle.textContent="اكتشف عالم السينما";
-      var search=document.createElement("input");search.className="didaSearch";
-      search.placeholder="ابحث عن فيلم...";
-      top.appendChild(topTitle);top.appendChild(search);main.appendChild(top);
-
-      var heroMovie=movies[0],hero=document.createElement("section");
-      hero.className="didaHero";hero.style.backgroundImage='url("'+heroMovie.poster+'")';
-      var info=document.createElement("div");info.className="didaHeroInfo";
-      info.innerHTML='<span class="didaHeroLabel">اختيار DIDA CINEMA</span>';
-      var h=document.createElement("h1");h.textContent=heroMovie.title;
-      var p=document.createElement("p");p.textContent=
-        "اكتشف أحدث الأفلام واستمتع بتجربة مشاهدة سينمائية.";
-      var play=document.createElement("button");play.className="didaPlay";
-      play.textContent="▶ مشاهدة الفيلم";
-      var details=document.createElement("button");details.className="didaDetails";
-      details.textContent="معلومات الفيلم";
-      info.append(h,p,play,details);hero.appendChild(info);main.appendChild(hero);
-
-      var modal=document.createElement("div");modal.id="didaDetailsModal";
-      var box=document.createElement("div");box.className="didaModalBox";
-      var mimg=document.createElement("img"),mi=document.createElement("div");
-      mi.className="didaModalInfo";
-      var mh=document.createElement("h2"),mp=document.createElement("p");
-      var watch=document.createElement("button");watch.className="didaWatch";
-      watch.textContent="▶ تشغيل الفيلم";mi.append(mh,mp,watch);box.append(mimg,mi);
-      modal.appendChild(box);app.appendChild(modal);
-      var selected=heroMovie;
-
-      function showDetails(movie) {
-        selected=movie;mimg.src=movie.poster;mh.textContent=movie.title;
-        mp.textContent="اضغط على تشغيل الفيلم للانتقال إلى صفحة المشاهدة الأصلية.";
-        modal.style.display="flex";watch.focus();
-      }
-
-      play.onclick=function(){window.location.href=heroMovie.href;};
-      details.onclick=function(){showDetails(heroMovie);};
-      watch.onclick=function(){window.location.href=selected.href;};
-      modal.onclick=function(e){if(e.target===modal)modal.style.display="none";};
-
-      function createSection(title,items,id) {
-        if(!items||!items.length)return null;
-        var section=document.createElement("section");section.className="didaSection";
-        section.id=id||"";
-        var head=document.createElement("div");head.className="didaSectionHead";
-        var heading=document.createElement("h2");heading.textContent=title;
-        var count=document.createElement("span");count.textContent=items.length+" فيلم";
-        head.append(heading,count);
-        var row=document.createElement("div");row.className="didaMovieRow";
-        items.forEach(function(movie) {
-          var card=document.createElement("a");card.className="didaMovieCard";
-          card.href=movie.href;
-          var img=document.createElement("img");img.src=movie.poster;
-          img.alt=movie.title;img.loading="lazy";
-          var name=document.createElement("div");name.className="movieName";
-          name.textContent=movie.title;card.append(img,name);
-          card.onclick=function(e){e.preventDefault();showDetails(movie);};
-          row.appendChild(card);
-        });
-        section.append(head,row);return section;
-      }
-
-      sections.forEach(function(s,i) {
-        var el=createSection(s.title,s.movies,"dida-section-"+i);
-        if(el)main.appendChild(el);
-      });
-      var all=createSection("جميع الأفلام",movies,"all-movies");
-      if(all)main.appendChild(all);
-
-      search.oninput=function() {
-        var q=clean(search.value).toLowerCase();
-        document.querySelectorAll(".didaMovieCard").forEach(function(card) {
-          card.style.display=!q||clean(card.innerText).toLowerCase().indexOf(q)!==-1?"":"none";
-        });
-        document.querySelectorAll(".didaSection").forEach(function(s) {
-          var n=s.querySelectorAll('.didaMovieCard:not([style*="display: none"])').length;
-          s.style.display=n?"":"none";
-        });
-      };
-
-      allLink.onclick=function(e) {
-        e.preventDefault();
-        document.getElementById("all-movies").scrollIntoView({behavior:"smooth"});
-      };
-
-      document.addEventListener("keydown",function(e) {
-        var c=e.keyCode||e.which;
-        if(c===27||c===8||c===4) {
-          if(modal.style.display==="flex"){e.preventDefault();modal.style.display="none";}
-        }
-      },true);
-
-      setTimeout(function(){var f=main.querySelector(".didaMovieCard");if(f)f.focus();},500);
-    })();
     """.trimIndent()
 
     // ==========================================
@@ -548,10 +263,6 @@ class MainActivity : Activity() {
             override fun onPageFinished(view: WebView?, url: String?) {
                 super.onPageFinished(view, url)
                 view?.evaluateJavascript(tvRemoteScript, null)
-                if (view === webView && url != null &&
-                    Uri.parse(url).host?.endsWith("a.qfilm.tv") == true) {
-                    view.evaluateJavascript(moviesRedesignScript, null)
-                }
             }
 
             override fun shouldOverrideUrlLoading(
