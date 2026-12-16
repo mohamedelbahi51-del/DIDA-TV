@@ -1,4 +1,3 @@
-
 package com.didatv.app
 
 import android.app.Activity
@@ -17,7 +16,6 @@ import android.view.ViewGroup
 import android.view.WindowManager
 import android.webkit.*
 import android.widget.*
-import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import androidx.media3.common.MediaItem
 import androidx.media3.common.Player
 import androidx.media3.exoplayer.ExoPlayer
@@ -1530,7 +1528,7 @@ class MainActivity : Activity() {
         val playerView = PlayerView(this).apply {
             useController = true
             controllerAutoShow = true
-            player = this@MainActivity.iptvPlayer
+            this.player = player
             setShowBuffering(PlayerView.SHOW_BUFFERING_WHEN_PLAYING)
         }
         iptvPlayerView = playerView
