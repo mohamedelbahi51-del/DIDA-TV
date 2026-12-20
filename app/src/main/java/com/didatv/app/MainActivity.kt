@@ -84,6 +84,7 @@ class MainActivity : Activity() {
 
     private val moviesUrl = "https://a.qfilm.tv/"
     private val showsUrl = "https://laroza1.homes/home.24"
+    private val cartoonUrl = "https://kartoney.com/"
 
     private val yallaShootUrl = "https://shootyalla.tv/"
     private val yallaLiveUrl = "https://yalla-live.gg/"
@@ -147,7 +148,6 @@ class MainActivity : Activity() {
             }
         } catch (_: Exception) {}
 
-        // Migrate the old single M3U subscription automatically.
         if (result.isEmpty()) {
             val oldUrl = prefs.getString("m3u_url", "") ?: ""
 
@@ -1864,7 +1864,6 @@ class MainActivity : Activity() {
         iptvFavorites = prefs.getStringSet("favorites", emptySet())
             ?.toMutableSet() ?: mutableSetOf()
 
-        // Automatically migrate an old saved M3U subscription.
         getM3uSubscriptions()
 
         window.statusBarColor = Color.rgb(5, 10, 22)
@@ -1957,6 +1956,23 @@ class MainActivity : Activity() {
             LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
                 dp(112)
+            ).apply {
+                topMargin = dp(10)
+            }
+        )
+
+        // DIDA CARTOON
+        val cartoonButton = createMenuCard(
+            "🎨",
+            "Dida Cartoon",
+            "CARTOONS & ANIME"
+        )
+
+        content.addView(
+            cartoonButton,
+            LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                dp(68)
             ).apply {
                 topMargin = dp(10)
             }
@@ -2082,19 +2098,28 @@ class MainActivity : Activity() {
 
         moviesButton.setOnClickListener { openSection(moviesUrl) }
         showsButton.setOnClickListener { openSection(showsUrl) }
+        cartoonButton.setOnClickListener { openSection(cartoonUrl) }
         liveButton.setOnClickListener { showLiveChoices() }
         iptvButton.setOnClickListener { showIptvHome() }
         alwanButton.setOnClickListener { openSection(alwanSportsUrl) }
 
         moviesButton.nextFocusRightId = showsButton.id
         showsButton.nextFocusLeftId = moviesButton.id
-        moviesButton.nextFocusDownId = liveButton.id
-        showsButton.nextFocusDownId = liveButton.id
-        liveButton.nextFocusUpId = moviesButton.id
+
+        moviesButton.nextFocusDownId = cartoonButton.id
+        showsButton.nextFocusDownId = cartoonButton.id
+
+        cartoonButton.nextFocusUpId = moviesButton.id
+        cartoonButton.nextFocusDownId = liveButton.id
+
+        liveButton.nextFocusUpId = cartoonButton.id
         liveButton.nextFocusDownId = iptvButton.id
+
         iptvButton.nextFocusUpId = liveButton.id
         iptvButton.nextFocusDownId = alwanButton.id
+
         alwanButton.nextFocusUpId = iptvButton.id
+
         vpnButton.nextFocusDownId = moviesButton.id
 
         moviesButton.requestFocus()
