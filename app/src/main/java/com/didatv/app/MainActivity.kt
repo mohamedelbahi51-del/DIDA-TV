@@ -84,7 +84,7 @@ class MainActivity : Activity() {
 
     private val moviesUrl = "https://a.qfilm.tv/"
     private val showsUrl = "https://laroza1.homes/home.24"
-    private val cartoonUrl = "https://kartoney.com/"
+    private val cartoonUrl = "https://www.arabic-toons.com/index.php"
 
     private val yallaShootUrl = "https://shootyalla.tv/"
     private val yallaLiveUrl = "https://yalla-live.gg/"
