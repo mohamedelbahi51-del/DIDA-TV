@@ -91,7 +91,7 @@ class MainActivity : Activity() {
     private val sirTvUrl = "https://siirtv.rest/"
     private val cemaFreeUrl = "https://cemafree.info/"
     private val ahwakTvUrl = "https://yam.ahwaktv.net/topvideos.php"
-
+private val alwanSportsUrl = "https://alwanlive.stream/"
     // MySeed تمت إضافته إلى قائمة Dida Live
     private val mySeedUrl = "https://myseed.sbs/main/"
 
@@ -761,7 +761,7 @@ class MainActivity : Activity() {
                 view?.evaluateJavascript(tvRemoteScript, null)
 
                 if (url?.contains("arabic-toons.com", true) == true) {
-                    view.evaluateJavascript(cartoonSearchScript, null)
+                    view?.evaluateJavascript(cartoonSearchScript, null)
                 }
             }
 
