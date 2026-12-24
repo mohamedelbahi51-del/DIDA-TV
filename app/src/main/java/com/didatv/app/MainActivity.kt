@@ -91,8 +91,9 @@ class MainActivity : Activity() {
     private val sirTvUrl = "https://siirtv.rest/"
     private val cemaFreeUrl = "https://cemafree.info/"
     private val ahwakTvUrl = "https://yam.ahwaktv.net/topvideos.php"
-private val alwanSportsUrl = "https://alwanlive.stream/"
-    // MySeed تمت إضافته إلى قائمة Dida Live
+    private val alwanSportsUrl = "https://alwanlive.stream/"
+
+    // Dida My Seed - بطاقة مستقلة في الشاشة الرئيسية
     private val mySeedUrl = "https://myseed.sbs/main/"
 
     // اشتراك M3U افتراضي ثابت داخل Dida IPTV
@@ -686,9 +687,7 @@ private val alwanSportsUrl = "https://alwanlive.stream/"
 
         CookieManager.getInstance().setAcceptCookie(true)
         CookieManager.getInstance().setAcceptThirdPartyCookies(view, true)
-    }
-
-    private fun openSection(url: String) {
+    }    private fun openSection(url: String) {
         closePopupWebView()
         currentSectionUrl = url
 
@@ -721,7 +720,7 @@ private val alwanSportsUrl = "https://alwanlive.stream/"
     }
 
     // ==========================================
-    // DIDA LIVE + MYSEED
+    // DIDA LIVE
     // ==========================================
 
     private fun showLiveChoices() {
@@ -731,8 +730,7 @@ private val alwanSportsUrl = "https://alwanlive.stream/"
             "📺  Yalla Shoot Match",
             "⚽  Sir TV",
             "🎬  Cema Free",
-            "📺  Ahwak TV",
-            "🌐  MySeed"
+            "📺  Ahwak TV"
         )
 
         AlertDialog.Builder(this)
@@ -745,7 +743,6 @@ private val alwanSportsUrl = "https://alwanlive.stream/"
                     3 -> openSection(sirTvUrl)
                     4 -> openSection(cemaFreeUrl)
                     5 -> openSection(ahwakTvUrl)
-                    6 -> openSection(mySeedUrl)
                 }
             }
             .setNegativeButton("إلغاء", null)
@@ -810,7 +807,9 @@ private val alwanSportsUrl = "https://alwanlive.stream/"
                 return super.shouldInterceptRequest(view, request)
             }
         }
-    }    // ==========================================
+    }
+
+    // ==========================================
     // FULLSCREEN WEB VIDEO
     // ==========================================
 
@@ -1585,7 +1584,9 @@ private val alwanSportsUrl = "https://alwanlive.stream/"
                 )
             }
         }
-    }    private fun loadXtreamVod() {
+    }
+
+    private fun loadXtreamVod() {
         iptvLoading = true
         showIptvLoading()
 
@@ -1745,9 +1746,7 @@ private val alwanSportsUrl = "https://alwanlive.stream/"
                 }
             }
         }.start()
-    }
-
-    // ==========================================
+    }    // ==========================================
     // IPTV SCREENS
     // ==========================================
 
@@ -2477,6 +2476,23 @@ private val alwanSportsUrl = "https://alwanlive.stream/"
             }
         )
 
+        // DIDA MY SEED - كارت مستقل في الشاشة الرئيسية
+        val mySeedButton = createMenuCard(
+            "🌐",
+            "Dida My Seed",
+            "MOVIES & SERIES"
+        )
+
+        content.addView(
+            mySeedButton,
+            LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                dp(68)
+            ).apply {
+                topMargin = dp(9)
+            }
+        )
+
         homeScreen.addView(
             content,
             FrameLayout.LayoutParams(
@@ -2573,6 +2589,11 @@ private val alwanSportsUrl = "https://alwanlive.stream/"
             openSection(alwanSportsUrl)
         }
 
+        // فتح My Seed من الكارت المستقل
+        mySeedButton.setOnClickListener {
+            openSection(mySeedUrl)
+        }
+
         moviesButton.nextFocusRightId = showsButton.id
         showsButton.nextFocusLeftId = moviesButton.id
 
@@ -2589,6 +2610,9 @@ private val alwanSportsUrl = "https://alwanlive.stream/"
         iptvButton.nextFocusDownId = alwanButton.id
 
         alwanButton.nextFocusUpId = iptvButton.id
+        alwanButton.nextFocusDownId = mySeedButton.id
+
+        mySeedButton.nextFocusUpId = alwanButton.id
 
         vpnButton.nextFocusDownId = moviesButton.id
 
