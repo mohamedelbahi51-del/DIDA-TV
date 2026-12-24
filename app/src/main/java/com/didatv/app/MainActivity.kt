@@ -71,6 +71,74 @@ class MainActivity : Activity() {
         val url: String
     )
 
+    // ==========================================
+    // DIDA MY SEED - NATIVE CATALOG
+    // ==========================================
+
+    private data class MySeedContent(
+        val title: String,
+        val category: String,
+        val description: String,
+        val year: String = "",
+        val imageUrl: String = "",
+        val contentUrl: String = "https://myseed.sbs/main/"
+    )
+
+    private var mySeedOverlay: FrameLayout? = null
+    private var mySeedCurrentCategory = "الكل"
+    private var mySeedSearchText = ""
+
+    private val mySeedCategories = listOf(
+        "الكل",
+        "أفلام",
+        "مسلسلات",
+        "أكشن",
+        "كوميدي",
+        "دراما",
+        "أنيميشن"
+    )
+
+    // قائمة تجريبية قابلة للتعديل.
+    // لا تمثل محتوى مؤكدًا أو مستخرجًا من الموقع.
+    private val mySeedCatalog = mutableListOf(
+        MySeedContent(
+            "My Seed Movies",
+            "أفلام",
+            "استكشف قسم الأفلام من خلال واجهة DIDA My Seed.",
+            contentUrl = "https://myseed.sbs/main/"
+        ),
+        MySeedContent(
+            "My Seed Series",
+            "مسلسلات",
+            "استكشف قسم المسلسلات من خلال واجهة DIDA My Seed.",
+            contentUrl = "https://myseed.sbs/main/"
+        ),
+        MySeedContent(
+            "Action",
+            "أكشن",
+            "قسم مخصص لمحتوى الأكشن.",
+            contentUrl = "https://myseed.sbs/main/"
+        ),
+        MySeedContent(
+            "Comedy",
+            "كوميدي",
+            "قسم مخصص للمحتوى الكوميدي.",
+            contentUrl = "https://myseed.sbs/main/"
+        ),
+        MySeedContent(
+            "Drama",
+            "دراما",
+            "قسم مخصص للأعمال الدرامية.",
+            contentUrl = "https://myseed.sbs/main/"
+        ),
+        MySeedContent(
+            "Animation",
+            "أنيميشن",
+            "قسم مخصص للأنيميشن.",
+            contentUrl = "https://myseed.sbs/main/"
+        )
+    )
+
     private var iptvItems = mutableListOf<IptvItem>()
     private var iptvCategories = mutableListOf<IptvCategory>()
     private var iptvFavorites = mutableSetOf<String>()
@@ -158,7 +226,6 @@ class MainActivity : Activity() {
             }
         } catch (_: Exception) {}
 
-        // الحفاظ على الاشتراك القديم إن كان محفوظًا ولم تتم إضافته للقائمة
         val oldUrl = prefs.getString("m3u_url", "") ?: ""
 
         if (result.none { it.id == "legacy" } && oldUrl.isNotBlank()) {
@@ -171,7 +238,6 @@ class MainActivity : Activity() {
             )
         }
 
-        // إضافة الاشتراك الافتراضي الثابت دون حذف أو استبدال اشتراكات المستخدم
         val defaultExists = result.any {
             it.id == defaultM3uId
         }
@@ -687,7 +753,9 @@ class MainActivity : Activity() {
 
         CookieManager.getInstance().setAcceptCookie(true)
         CookieManager.getInstance().setAcceptThirdPartyCookies(view, true)
-    }    private fun openSection(url: String) {
+    }
+
+    private fun openSection(url: String) {
         closePopupWebView()
         currentSectionUrl = url
 
@@ -717,6 +785,819 @@ class MainActivity : Activity() {
 
         currentSectionUrl = ""
         homeScreen.visibility = View.VISIBLE
+    }
+
+    // ==========================================
+    // DIDA MY SEED - HOME / CATALOG / DETAILS
+    // ==========================================
+
+    private fun showMySeedHome() {
+        mySeedCurrentCategory = "الكل"
+        mySeedSearchText = ""
+
+        val outer = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setBackgroundColor(Color.rgb(5, 10, 22))
+        }
+
+        val header = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(22), dp(12), dp(22), dp(12))
+            setBackgroundColor(Color.rgb(10, 25, 43))
+        }
+
+        val title = TextView(this).apply {
+            text = "DIDA  |  MY SEED"
+            textSize = 25f
+            setTextColor(Color.rgb(65, 220, 245))
+            typeface = Typeface.create("sans-serif-black", Typeface.BOLD)
+            gravity = Gravity.CENTER_VERTICAL
+        }
+
+        val back = TextView(this).apply {
+            text = "⌂ الرئيسية"
+            textSize = 14f
+            setTextColor(Color.WHITE)
+            gravity = Gravity.CENTER
+            isFocusable = true
+            setPadding(dp(14), dp(10), dp(14), dp(10))
+            background = roundedBg(
+                Color.rgb(20, 42, 62),
+                Color.rgb(65, 220, 245)
+            )
+            setOnClickListener {
+                closeMySeedOverlay()
+                showHome()
+            }
+        }
+
+        header.addView(
+            title,
+            LinearLayout.LayoutParams(0, dp(54), 1f)
+        )
+        header.addView(back)
+        outer.addView(header)
+
+        val hero = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(28), dp(20), dp(28), dp(20))
+            background = GradientDrawable(
+                GradientDrawable.Orientation.LEFT_RIGHT,
+                intArrayOf(
+                    Color.rgb(8, 48, 75),
+                    Color.rgb(13, 25, 48),
+                    Color.rgb(22, 15, 40)
+                )
+            ).apply {
+                cornerRadius = dp(18).toFloat()
+                setStroke(dp(1), Color.rgb(40, 145, 190))
+            }
+        }
+
+        val heroTitle = TextView(this).apply {
+            text = "YOUR CINEMA EXPERIENCE"
+            textSize = 26f
+            setTextColor(Color.WHITE)
+            typeface = Typeface.DEFAULT_BOLD
+        }
+
+        val heroDesc = TextView(this).apply {
+            text = "الأفلام والمسلسلات في واجهة DIDA My Seed"
+            textSize = 17f
+            setTextColor(Color.rgb(170, 210, 230))
+            setPadding(0, dp(8), 0, dp(14))
+        }
+
+        val explore = TextView(this).apply {
+            text = "▶  استكشف المحتوى"
+            textSize = 16f
+            setTextColor(Color.WHITE)
+            gravity = Gravity.CENTER
+            isFocusable = true
+            setPadding(dp(20), dp(13), dp(20), dp(13))
+            background = roundedBg(
+                Color.rgb(0, 120, 160),
+                Color.rgb(65, 220, 245)
+            )
+            setOnClickListener {
+                showMySeedCatalog()
+            }
+        }
+
+        hero.addView(heroTitle)
+        hero.addView(heroDesc)
+        hero.addView(explore)
+
+        outer.addView(
+            hero,
+            LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                dp(190)
+            ).apply {
+                setMargins(dp(20), dp(18), dp(20), dp(14))
+            }
+        )
+
+        val search = TextView(this).apply {
+            text = "⌕   بحث عن فيلم أو مسلسل"
+            textSize = 17f
+            setTextColor(Color.WHITE)
+            gravity = Gravity.CENTER_VERTICAL
+            isFocusable = true
+            setPadding(dp(18), dp(14), dp(18), dp(14))
+            background = roundedBg(
+                Color.rgb(15, 30, 48),
+                Color.rgb(35, 125, 155)
+            )
+            setOnClickListener {
+                showMySeedSearch()
+            }
+        }
+
+        outer.addView(
+            search,
+            LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                dp(58)
+            ).apply {
+                setMargins(dp(20), dp(4), dp(20), dp(14))
+            }
+        )
+
+        val sectionTitle = TextView(this).apply {
+            text = "الأقسام"
+            textSize = 20f
+            setTextColor(Color.WHITE)
+            typeface = Typeface.DEFAULT_BOLD
+            setPadding(dp(22), dp(5), dp(22), dp(10))
+        }
+
+        outer.addView(sectionTitle)
+
+        val categoryScroll = HorizontalScrollView(this).apply {
+            isHorizontalScrollBarEnabled = false
+        }
+
+        val categoryRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            setPadding(dp(18), dp(4), dp(18), dp(12))
+        }
+
+        mySeedCategories.forEach { category ->
+            val button = TextView(this).apply {
+                text = category
+                textSize = 15f
+                setTextColor(Color.WHITE)
+                gravity = Gravity.CENTER
+                isFocusable = true
+                setPadding(dp(20), dp(12), dp(20), dp(12))
+                background = roundedBg(
+                    Color.rgb(18, 38, 58),
+                    Color.rgb(35, 125, 155)
+                )
+                setOnClickListener {
+                    mySeedCurrentCategory = category
+                    showMySeedCatalog()
+                }
+            }
+
+            categoryRow.addView(
+                button,
+                LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.WRAP_CONTENT,
+                    dp(48)
+                ).apply {
+                    marginEnd = dp(8)
+                }
+            )
+        }
+
+        categoryScroll.addView(categoryRow)
+        outer.addView(categoryScroll)
+
+        val latestTitle = TextView(this).apply {
+            text = "اكتشف My Seed"
+            textSize = 20f
+            setTextColor(Color.WHITE)
+            typeface = Typeface.DEFAULT_BOLD
+            setPadding(dp(22), dp(8), dp(22), dp(10))
+        }
+
+        outer.addView(latestTitle)
+
+        val catalogScroll = ScrollView(this)
+        val catalogRows = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(18), dp(6), dp(18), dp(18))
+        }
+
+        mySeedCatalog.take(4).forEach { item ->
+            catalogRows.addView(
+                createMySeedCard(item),
+                LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT,
+                    dp(100)
+                ).apply {
+                    bottomMargin = dp(10)
+                }
+            )
+        }
+
+        catalogScroll.addView(catalogRows)
+
+        outer.addView(
+            catalogScroll,
+            LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                0,
+                1f
+            )
+        )
+
+        showMySeedOverlay(outer)
+        explore.requestFocus()
+    }
+
+    private fun showMySeedCatalog() {
+        val outer = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setBackgroundColor(Color.rgb(5, 10, 22))
+        }
+
+        val header = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(18), dp(10), dp(18), dp(10))
+            setBackgroundColor(Color.rgb(10, 25, 43))
+        }
+
+        val title = TextView(this).apply {
+            text = "DIDA MY SEED  |  ${mySeedCurrentCategory}"
+            textSize = 20f
+            setTextColor(Color.rgb(65, 220, 245))
+            typeface = Typeface.DEFAULT_BOLD
+        }
+
+        val searchButton = TextView(this).apply {
+            text = "⌕ بحث"
+            textSize = 15f
+            setTextColor(Color.WHITE)
+            gravity = Gravity.CENTER
+            isFocusable = true
+            setPadding(dp(12), dp(10), dp(12), dp(10))
+            setOnClickListener {
+                showMySeedSearch()
+            }
+        }
+
+        header.addView(
+            title,
+            LinearLayout.LayoutParams(0, dp(48), 1f)
+        )
+        header.addView(searchButton)
+        outer.addView(header)
+
+        val categoriesScroll = HorizontalScrollView(this).apply {
+            isHorizontalScrollBarEnabled = false
+        }
+
+        val categoriesRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            setPadding(dp(14), dp(8), dp(14), dp(8))
+        }
+
+        mySeedCategories.forEach { category ->
+            val button = TextView(this).apply {
+                text = category
+                textSize = 14f
+                setTextColor(Color.WHITE)
+                gravity = Gravity.CENTER
+                isFocusable = true
+                setPadding(dp(16), dp(10), dp(16), dp(10))
+                background = roundedBg(
+                    if (mySeedCurrentCategory == category)
+                        Color.rgb(0, 105, 145)
+                    else
+                        Color.rgb(20, 38, 58),
+                    Color.rgb(45, 175, 210)
+                )
+                setOnClickListener {
+                    mySeedCurrentCategory = category
+                    showMySeedCatalog()
+                }
+            }
+
+            categoriesRow.addView(
+                button,
+                LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.WRAP_CONTENT,
+                    dp(44)
+                ).apply {
+                    marginEnd = dp(7)
+                }
+            )
+        }
+
+        categoriesScroll.addView(categoriesRow)
+        outer.addView(categoriesScroll)
+
+        val scroll = ScrollView(this)
+        val list = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(18), dp(10), dp(18), dp(18))
+        }
+
+        val filtered = mySeedCatalog.filter {
+            mySeedCurrentCategory == "الكل" ||
+                it.category == mySeedCurrentCategory
+        }
+
+        filtered.forEach { item ->
+            list.addView(
+                createMySeedCard(item),
+                LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT,
+                    dp(105)
+                ).apply {
+                    bottomMargin = dp(10)
+                }
+            )
+        }
+
+        if (filtered.isEmpty()) {
+            val empty = TextView(this).apply {
+                text = "لا توجد عناصر في هذا القسم حاليًا"
+                textSize = 18f
+                setTextColor(Color.WHITE)
+                gravity = Gravity.CENTER
+            }
+            list.addView(
+                empty,
+                LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT,
+                    dp(180)
+                )
+            )
+        }
+
+        scroll.addView(list)
+
+        outer.addView(
+            scroll,
+            LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                0,
+                1f
+            )
+        )
+
+        showMySeedOverlay(outer)
+        list.getChildAt(0)?.requestFocus()
+    }
+
+    private fun createMySeedCard(item: MySeedContent): View {
+        val card = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(14), dp(10), dp(14), dp(10))
+            isFocusable = true
+            isFocusableInTouchMode = true
+            isClickable = true
+            background = roundedBg(
+                Color.rgb(13, 28, 46),
+                Color.rgb(35, 105, 140)
+            )
+            setOnFocusChangeListener { view, focused ->
+                view.background = roundedBg(
+                    if (focused) Color.rgb(20, 50, 72)
+                    else Color.rgb(13, 28, 46),
+                    if (focused) Color.rgb(65, 220, 245)
+                    else Color.rgb(35, 105, 140)
+                )
+                view.scaleX = if (focused) 1.025f else 1f
+                view.scaleY = if (focused) 1.025f else 1f
+            }
+            setOnClickListener {
+                showMySeedDetails(item)
+            }
+        }
+
+        val poster = TextView(this).apply {
+            text = "🎬"
+            textSize = 35f
+            gravity = Gravity.CENTER
+            background = roundedBg(
+                Color.rgb(22, 45, 66),
+                Color.rgb(40, 120, 160)
+            )
+        }
+
+        val details = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(14), 0, dp(8), 0)
+        }
+
+        val name = TextView(this).apply {
+            text = item.title
+            textSize = 18f
+            setTextColor(Color.WHITE)
+            typeface = Typeface.DEFAULT_BOLD
+        }
+
+        val category = TextView(this).apply {
+            text = "${item.category}  ${item.year}"
+            textSize = 13f
+            setTextColor(Color.rgb(80, 205, 235))
+            setPadding(0, dp(5), 0, 0)
+        }
+
+        val desc = TextView(this).apply {
+            text = item.description
+            textSize = 12f
+            setTextColor(Color.LTGRAY)
+            maxLines = 2
+            setPadding(0, dp(5), 0, 0)
+        }
+
+        details.addView(name)
+        details.addView(category)
+        details.addView(desc)
+
+        card.addView(
+            poster,
+            LinearLayout.LayoutParams(dp(68), dp(80))
+        )
+
+        card.addView(
+            details,
+            LinearLayout.LayoutParams(
+                0,
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                1f
+            )
+        )
+
+        return card
+    }    private fun showMySeedDetails(item: MySeedContent) {
+        val outer = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER
+            setPadding(dp(24), dp(20), dp(24), dp(20))
+            setBackgroundColor(Color.rgb(5, 10, 22))
+        }
+
+        val poster = TextView(this).apply {
+            text = "🎬"
+            textSize = 70f
+            gravity = Gravity.CENTER
+            background = roundedBg(
+                Color.rgb(18, 38, 58),
+                Color.rgb(50, 165, 205)
+            )
+        }
+
+        outer.addView(
+            poster,
+            LinearLayout.LayoutParams(dp(180), dp(210)).apply {
+                bottomMargin = dp(18)
+            }
+        )
+
+        val title = TextView(this).apply {
+            text = item.title
+            textSize = 26f
+            setTextColor(Color.WHITE)
+            typeface = Typeface.DEFAULT_BOLD
+            gravity = Gravity.CENTER
+        }
+
+        outer.addView(
+            title,
+            LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            ).apply {
+                bottomMargin = dp(10)
+            }
+        )
+
+        val category = TextView(this).apply {
+            text = "${item.category}  ${item.year}"
+            textSize = 16f
+            setTextColor(Color.rgb(65, 220, 245))
+            gravity = Gravity.CENTER
+        }
+
+        outer.addView(
+            category,
+            LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                dp(35)
+            )
+        )
+
+        val description = TextView(this).apply {
+            text = item.description
+            textSize = 17f
+            setTextColor(Color.rgb(200, 215, 225))
+            gravity = Gravity.CENTER
+            setPadding(dp(8), dp(14), dp(8), dp(20))
+        }
+
+        outer.addView(
+            description,
+            LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            )
+        )
+
+        val watch = TextView(this).apply {
+            text = "▶  مشاهدة المحتوى"
+            textSize = 19f
+            setTextColor(Color.WHITE)
+            typeface = Typeface.DEFAULT_BOLD
+            gravity = Gravity.CENTER
+            isFocusable = true
+            isFocusableInTouchMode = true
+            background = roundedBg(
+                Color.rgb(0, 115, 155),
+                Color.rgb(65, 220, 245)
+            )
+            setPadding(dp(24), dp(15), dp(24), dp(15))
+            setOnClickListener {
+                openSection(item.contentUrl)
+            }
+        }
+
+        outer.addView(
+            watch,
+            LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                dp(58)
+            ).apply {
+                topMargin = dp(12)
+            }
+        )
+
+        val back = TextView(this).apply {
+            text = "رجوع إلى مكتبة My Seed"
+            textSize = 15f
+            setTextColor(Color.LTGRAY)
+            gravity = Gravity.CENTER
+            isFocusable = true
+            setPadding(dp(15), dp(12), dp(15), dp(12))
+            setOnClickListener {
+                showMySeedCatalog()
+            }
+        }
+
+        outer.addView(
+            back,
+            LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                dp(50)
+            ).apply {
+                topMargin = dp(6)
+            }
+        )
+
+        showMySeedOverlay(outer)
+        watch.requestFocus()
+    }
+
+    private fun showMySeedSearch() {
+        val input = EditText(this).apply {
+            hint = "اكتب اسم الفيلم أو المسلسل"
+            textSize = 17f
+            setTextColor(Color.WHITE)
+            setHintTextColor(Color.LTGRAY)
+            setSingleLine(true)
+            setPadding(dp(15), dp(12), dp(15), dp(12))
+            setBackgroundColor(Color.rgb(25, 42, 60))
+        }
+
+        val panel = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(18), dp(12), dp(18), dp(12))
+            addView(input)
+        }
+
+        val dialog = AlertDialog.Builder(this)
+            .setTitle("بحث DIDA My Seed")
+            .setView(panel)
+            .setPositiveButton("بحث", null)
+            .setNegativeButton("إلغاء", null)
+            .create()
+
+        dialog.setOnShowListener {
+            dialog.getButton(AlertDialog.BUTTON_POSITIVE)
+                .setOnClickListener {
+                    mySeedSearchText = input.text.toString().trim()
+
+                    if (mySeedSearchText.isBlank()) {
+                        input.error = "اكتب اسمًا للبحث"
+                        return@setOnClickListener
+                    }
+
+                    dialog.dismiss()
+                    showMySeedSearchResults()
+                }
+        }
+
+        dialog.show()
+        input.requestFocus()
+    }
+
+    private fun showMySeedSearchResults() {
+        val outer = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setBackgroundColor(Color.rgb(5, 10, 22))
+        }
+
+        val header = TextView(this).apply {
+            text = "نتائج البحث: $mySeedSearchText"
+            textSize = 20f
+            setTextColor(Color.rgb(65, 220, 245))
+            typeface = Typeface.DEFAULT_BOLD
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(20), dp(14), dp(20), dp(14))
+            setBackgroundColor(Color.rgb(10, 25, 43))
+        }
+
+        outer.addView(
+            header,
+            LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                dp(58)
+            )
+        )
+
+        val scroll = ScrollView(this)
+        val rows = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(18), dp(12), dp(18), dp(12))
+        }
+
+        val results = mySeedCatalog.filter {
+            it.title.contains(mySeedSearchText, true) ||
+                it.category.contains(mySeedSearchText, true) ||
+                it.description.contains(mySeedSearchText, true)
+        }
+
+        results.forEach { item ->
+            rows.addView(
+                createMySeedCard(item),
+                LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT,
+                    dp(105)
+                ).apply {
+                    bottomMargin = dp(10)
+                }
+            )
+        }
+
+        if (results.isEmpty()) {
+            val empty = TextView(this).apply {
+                text = "لا توجد نتائج مطابقة في المكتبة الحالية"
+                textSize = 18f
+                setTextColor(Color.WHITE)
+                gravity = Gravity.CENTER
+            }
+
+            rows.addView(
+                empty,
+                LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT,
+                    dp(180)
+                )
+            )
+        }
+
+        scroll.addView(rows)
+
+        outer.addView(
+            scroll,
+            LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                0,
+                1f
+            )
+        )
+
+        val buttons = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER
+            setPadding(dp(12), dp(8), dp(12), dp(8))
+        }
+
+        val newSearch = TextView(this).apply {
+            text = "بحث جديد"
+            textSize = 16f
+            setTextColor(Color.WHITE)
+            gravity = Gravity.CENTER
+            isFocusable = true
+            background = roundedBg(
+                Color.rgb(0, 100, 140),
+                Color.rgb(65, 220, 245)
+            )
+            setPadding(dp(20), dp(12), dp(20), dp(12))
+            setOnClickListener {
+                showMySeedSearch()
+            }
+        }
+
+        val home = TextView(this).apply {
+            text = "الرئيسية"
+            textSize = 16f
+            setTextColor(Color.WHITE)
+            gravity = Gravity.CENTER
+            isFocusable = true
+            background = roundedBg(
+                Color.rgb(20, 38, 58),
+                Color.rgb(35, 125, 155)
+            )
+            setPadding(dp(20), dp(12), dp(20), dp(12))
+            setOnClickListener {
+                showMySeedHome()
+            }
+        }
+
+        buttons.addView(
+            newSearch,
+            LinearLayout.LayoutParams(0, dp(48), 1f).apply {
+                marginEnd = dp(6)
+            }
+        )
+
+        buttons.addView(
+            home,
+            LinearLayout.LayoutParams(0, dp(48), 1f).apply {
+                marginStart = dp(6)
+            }
+        )
+
+        outer.addView(buttons)
+
+        showMySeedOverlay(outer)
+        newSearch.requestFocus()
+    }
+
+    private fun showMySeedOverlay(view: View) {
+        closePopupWebView()
+
+        if (::webView.isInitialized) {
+            webView.stopLoading()
+            webView.visibility = View.GONE
+        }
+
+        if (iptvOverlay != null) {
+            closeIptvOverlay()
+        }
+
+        mySeedOverlay?.let {
+            (it.parent as? ViewGroup)?.removeView(it)
+        }
+
+        homeScreen.visibility = View.GONE
+
+        val overlay = FrameLayout(this).apply {
+            setBackgroundColor(Color.rgb(5, 10, 22))
+
+            addView(
+                view,
+                FrameLayout.LayoutParams(
+                    FrameLayout.LayoutParams.MATCH_PARENT,
+                    FrameLayout.LayoutParams.MATCH_PARENT
+                )
+            )
+        }
+
+        mySeedOverlay = overlay
+
+        rootContainer.addView(
+            overlay,
+            FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT,
+                FrameLayout.LayoutParams.MATCH_PARENT
+            )
+        )
+
+        overlay.bringToFront()
+        overlay.isFocusable = true
+        overlay.isFocusableInTouchMode = true
+        overlay.requestFocus()
+    }
+
+    private fun closeMySeedOverlay() {
+        mySeedOverlay?.let {
+            (it.parent as? ViewGroup)?.removeView(it)
+        }
+
+        mySeedOverlay = null
     }
 
     // ==========================================
@@ -1035,7 +1916,6 @@ class MainActivity : Activity() {
         if (savedIptvType() == "xtream") {
             loadSavedIptv()
         } else {
-            // قائمة الاشتراكات تظهر والاشتراك الثابت موجود أول القائمة
             showM3uSubscriptions()
         }
     }
@@ -1298,7 +2178,6 @@ class MainActivity : Activity() {
                                 val activeId =
                                     prefs.getString("active_m3u_id", "") ?: ""
 
-                                // لا نحذف الاشتراك الافتراضي الثابت
                                 val updated = getM3uSubscriptions()
                                     .filter {
                                         it.id != activeId ||
@@ -1338,9 +2217,7 @@ class MainActivity : Activity() {
         }
 
         dialog.show()
-    }
-
-    private fun loadSavedIptv() {
+    }    private fun loadSavedIptv() {
         if (iptvLoading) return
 
         val type = savedIptvType()
@@ -1746,7 +2623,9 @@ class MainActivity : Activity() {
                 }
             }
         }.start()
-    }    // ==========================================
+    }
+
+    // ==========================================
     // IPTV SCREENS
     // ==========================================
 
@@ -1788,6 +2667,7 @@ class MainActivity : Activity() {
 
     private fun showIptvOverlay(view: View) {
         closePopupWebView()
+        closeMySeedOverlay()
 
         if (::webView.isInitialized) {
             webView.stopLoading()
@@ -2411,7 +3291,6 @@ class MainActivity : Activity() {
             }
         )
 
-        // DIDA CARTOON
         val cartoonButton = createMenuCard(
             "🎨",
             "Dida Cartoon",
@@ -2476,7 +3355,6 @@ class MainActivity : Activity() {
             }
         )
 
-        // DIDA MY SEED - كارت مستقل في الشاشة الرئيسية
         val mySeedButton = createMenuCard(
             "🌐",
             "Dida My Seed",
@@ -2589,9 +3467,9 @@ class MainActivity : Activity() {
             openSection(alwanSportsUrl)
         }
 
-        // فتح My Seed من الكارت المستقل
+        // فتح My Seed بواجهة DIDA مستقلة
         mySeedButton.setOnClickListener {
-            openSection(mySeedUrl)
+            showMySeedHome()
         }
 
         moviesButton.nextFocusRightId = showsButton.id
@@ -2632,6 +3510,7 @@ class MainActivity : Activity() {
 
         popupWebView?.requestLayout()
         fullscreenContainer?.requestLayout()
+        mySeedOverlay?.requestLayout()
     }
 
     // ==========================================
@@ -2964,6 +3843,12 @@ class MainActivity : Activity() {
             return
         }
 
+        if (mySeedOverlay != null) {
+            closeMySeedOverlay()
+            showHome()
+            return
+        }
+
         if (iptvOverlay != null) {
             if (iptvPlayer != null && iptvCurrentItem != null) {
                 closeIptvPlayer()
@@ -3003,6 +3888,7 @@ class MainActivity : Activity() {
         }
 
         closePopupWebView()
+        closeMySeedOverlay()
         closeIptvPlayer()
 
         iptvPlayer?.release()
