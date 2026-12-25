@@ -11,6 +11,7 @@ import android.net.Uri
 import android.net.VpnService
 import android.os.Bundle
 import android.view.Gravity
+import android.view.KeyEvent
 import android.view.View
 import android.view.ViewGroup
 import android.view.WindowManager
@@ -71,10 +72,6 @@ class MainActivity : Activity() {
         val url: String
     )
 
-    // ==========================================
-    // DIDA MY SEED - NATIVE CATALOG
-    // ==========================================
-
     private data class MySeedContent(
         val title: String,
         val category: String,
@@ -98,8 +95,6 @@ class MainActivity : Activity() {
         "أنيميشن"
     )
 
-    // قائمة تجريبية قابلة للتعديل.
-    // لا تمثل محتوى مؤكدًا أو مستخرجًا من الموقع.
     private val mySeedCatalog = mutableListOf(
         MySeedContent(
             "My Seed Movies",
@@ -160,11 +155,8 @@ class MainActivity : Activity() {
     private val cemaFreeUrl = "https://cemafree.info/"
     private val ahwakTvUrl = "https://yam.ahwaktv.net/topvideos.php"
     private val alwanSportsUrl = "https://alwanlive.stream/"
-
-    // Dida My Seed - بطاقة مستقلة في الشاشة الرئيسية
     private val mySeedUrl = "https://myseed.sbs/main/"
 
-    // اشتراك M3U افتراضي ثابت داخل Dida IPTV
     private val defaultM3uId = "dida_default_m3u"
     private val defaultM3uName = "DIDA IPTV - الاشتراك الأساسي"
     private val defaultM3uUrl =
@@ -293,7 +285,6 @@ class MainActivity : Activity() {
         panel.addView(heading)
 
         subscriptions.forEach { subscription ->
-
             val row = LinearLayout(this).apply {
                 orientation = LinearLayout.HORIZONTAL
                 gravity = Gravity.CENTER_VERTICAL
@@ -496,7 +487,6 @@ class MainActivity : Activity() {
         dialog.setOnShowListener {
             dialog.getButton(AlertDialog.BUTTON_POSITIVE)
                 .setOnClickListener {
-
                     val name = nameInput.text.toString().trim()
                     val url = urlInput.text.toString().trim()
 
@@ -580,10 +570,6 @@ class MainActivity : Activity() {
           }, true);
         })();
     """.trimIndent()
-
-    // ==========================================
-    // DIDA CARTOON SEARCH REMOTE FIX
-    // ==========================================
 
     private val cartoonSearchScript = """
         (function () {
@@ -755,14 +741,26 @@ class MainActivity : Activity() {
         CookieManager.getInstance().setAcceptThirdPartyCookies(view, true)
     }
 
+    // إصلاح فتح الأقسام: إظهار WebView فوق الشاشة الرئيسية
+    // والتأكد من تهيئة الرابط قبل بدء تحميل الموقع.
     private fun openSection(url: String) {
+        if (url.isBlank()) {
+            Toast.makeText(this, "رابط القسم غير متاح", Toast.LENGTH_SHORT).show()
+            return
+        }
+
         closePopupWebView()
+        closeMySeedOverlay()
+        closeIptvOverlay()
+
         currentSectionUrl = url
 
         CookieManager.getInstance().setAcceptCookie(true)
         CookieManager.getInstance().setAcceptThirdPartyCookies(webView, true)
 
         webView.settings.apply {
+            javaScriptEnabled = true
+            domStorageEnabled = true
             mixedContentMode = WebSettings.MIXED_CONTENT_ALWAYS_ALLOW
             javaScriptCanOpenWindowsAutomatically = true
             setSupportMultipleWindows(true)
@@ -771,8 +769,22 @@ class MainActivity : Activity() {
 
         homeScreen.visibility = View.GONE
         webView.visibility = View.VISIBLE
+        webView.bringToFront()
+        webView.isFocusable = true
+        webView.isFocusableInTouchMode = true
         webView.requestFocus()
-        webView.loadUrl(url)
+
+        try {
+            webView.stopLoading()
+            webView.loadUrl(url)
+        } catch (e: Exception) {
+            showHome()
+            Toast.makeText(
+                this,
+                "تعذر فتح القسم: ${e.message ?: url}",
+                Toast.LENGTH_LONG
+            ).show()
+        }
     }
 
     private fun showHome() {
@@ -783,8 +795,12 @@ class MainActivity : Activity() {
             webView.visibility = View.GONE
         }
 
+        closeMySeedOverlay()
+        closeIptvOverlay()
+
         currentSectionUrl = ""
         homeScreen.visibility = View.VISIBLE
+        homeScreen.bringToFront()
     }
 
     // ==========================================
@@ -832,10 +848,7 @@ class MainActivity : Activity() {
             }
         }
 
-        header.addView(
-            title,
-            LinearLayout.LayoutParams(0, dp(54), 1f)
-        )
+        header.addView(title, LinearLayout.LayoutParams(0, dp(54), 1f))
         header.addView(back)
         outer.addView(header)
 
@@ -1052,10 +1065,7 @@ class MainActivity : Activity() {
             }
         }
 
-        header.addView(
-            title,
-            LinearLayout.LayoutParams(0, dp(48), 1f)
-        )
+        header.addView(title, LinearLayout.LayoutParams(0, dp(48), 1f))
         header.addView(searchButton)
         outer.addView(header)
 
@@ -1182,6 +1192,17 @@ class MainActivity : Activity() {
             setOnClickListener {
                 showMySeedDetails(item)
             }
+            setOnKeyListener { view, keyCode, event ->
+                if (event.action == KeyEvent.ACTION_UP &&
+                    (keyCode == KeyEvent.KEYCODE_ENTER ||
+                        keyCode == KeyEvent.KEYCODE_DPAD_CENTER)
+                ) {
+                    view.performClick()
+                    true
+                } else {
+                    false
+                }
+            }
         }
 
         val poster = TextView(this).apply {
@@ -1226,10 +1247,7 @@ class MainActivity : Activity() {
         details.addView(category)
         details.addView(desc)
 
-        card.addView(
-            poster,
-            LinearLayout.LayoutParams(dp(68), dp(80))
-        )
+        card.addView(poster, LinearLayout.LayoutParams(dp(68), dp(80)))
 
         card.addView(
             details,
@@ -1241,7 +1259,9 @@ class MainActivity : Activity() {
         )
 
         return card
-    }    private fun showMySeedDetails(item: MySeedContent) {
+    }
+
+    private fun showMySeedDetails(item: MySeedContent) {
         val outer = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER
@@ -1688,9 +1708,7 @@ class MainActivity : Activity() {
                 return super.shouldInterceptRequest(view, request)
             }
         }
-    }
-
-    // ==========================================
+    }    // ==========================================
     // FULLSCREEN WEB VIDEO
     // ==========================================
 
@@ -1990,10 +2008,7 @@ class MainActivity : Activity() {
             }
         }
 
-        val m3uNameInput = makeInput(
-            "اسم الاشتراك",
-            ""
-        )
+        val m3uNameInput = makeInput("اسم الاشتراك", "")
 
         val m3uInput = makeInput(
             "ضع رابط ملف M3U هنا",
@@ -2059,10 +2074,8 @@ class MainActivity : Activity() {
             .create()
 
         dialog.setOnShowListener {
-
             dialog.getButton(AlertDialog.BUTTON_POSITIVE)
                 .setOnClickListener {
-
                     val editor = prefs.edit()
 
                     if (m3uRadio.isChecked) {
@@ -2166,14 +2179,12 @@ class MainActivity : Activity() {
 
             dialog.getButton(AlertDialog.BUTTON_NEUTRAL)
                 .setOnClickListener {
-
                     AlertDialog.Builder(this)
                         .setTitle("مسح بيانات IPTV")
                         .setMessage(
                             "هل تريد مسح بيانات الاشتراك النشط فقط؟"
                         )
                         .setPositiveButton("مسح") { _, _ ->
-
                             if (savedIptvType() == "m3u") {
                                 val activeId =
                                     prefs.getString("active_m3u_id", "") ?: ""
@@ -2217,7 +2228,9 @@ class MainActivity : Activity() {
         }
 
         dialog.show()
-    }    private fun loadSavedIptv() {
+    }
+
+    private fun loadSavedIptv() {
         if (iptvLoading) return
 
         val type = savedIptvType()
@@ -2321,7 +2334,6 @@ class MainActivity : Activity() {
                     ?: ""
 
             } else if (line.isNotBlank() && !line.startsWith("#")) {
-
                 if (line.startsWith("http://") ||
                     line.startsWith("https://")
                 ) {
@@ -2344,9 +2356,7 @@ class MainActivity : Activity() {
         }
 
         return result
-    }
-
-    // ==========================================
+    }    // ==========================================
     // XTREAM CODES
     // ==========================================
 
@@ -2751,11 +2761,7 @@ class MainActivity : Activity() {
             }
         }
 
-        header.addView(
-            title,
-            LinearLayout.LayoutParams(0, dp(48), 1f)
-        )
-
+        header.addView(title, LinearLayout.LayoutParams(0, dp(48), 1f))
         header.addView(settings)
         outer.addView(header)
 
@@ -2812,6 +2818,18 @@ class MainActivity : Activity() {
                         }
 
                         "favorites" -> showIptvBrowser("favorites")
+                    }
+                }
+
+                setOnKeyListener { view, keyCode, event ->
+                    if (event.action == KeyEvent.ACTION_UP &&
+                        (keyCode == KeyEvent.KEYCODE_ENTER ||
+                            keyCode == KeyEvent.KEYCODE_DPAD_CENTER)
+                    ) {
+                        view.performClick()
+                        true
+                    } else {
+                        false
                     }
                 }
             }
@@ -3006,15 +3024,8 @@ class MainActivity : Activity() {
                 }
             }
 
-            row.addView(
-                name,
-                LinearLayout.LayoutParams(0, dp(52), 1f)
-            )
-
-            row.addView(
-                fav,
-                LinearLayout.LayoutParams(dp(48), dp(52))
-            )
+            row.addView(name, LinearLayout.LayoutParams(0, dp(52), 1f))
+            row.addView(fav, LinearLayout.LayoutParams(dp(48), dp(52)))
 
             rows.addView(
                 row,
@@ -3178,7 +3189,10 @@ class MainActivity : Activity() {
         }
 
         iptvOverlay = null
-        homeScreen.visibility = View.VISIBLE
+
+        if (::homeScreen.isInitialized) {
+            homeScreen.visibility = View.VISIBLE
+        }
     }
 
     // ==========================================
@@ -3441,8 +3455,7 @@ class MainActivity : Activity() {
             )
         )
 
-        setContentView(rootContainer)
-
+        // توصيل كل زرار مباشرة بوظيفته قبل عرض الواجهة
         moviesButton.setOnClickListener {
             openSection(moviesUrl)
         }
@@ -3467,9 +3480,38 @@ class MainActivity : Activity() {
             openSection(alwanSportsUrl)
         }
 
-        // فتح My Seed بواجهة DIDA مستقلة
         mySeedButton.setOnClickListener {
             showMySeedHome()
+        }
+
+        // دعم الضغط بالريموت على زر OK / Enter
+        val menuButtons = listOf(
+            moviesButton,
+            showsButton,
+            cartoonButton,
+            liveButton,
+            iptvButton,
+            alwanButton,
+            mySeedButton
+        )
+
+        menuButtons.forEach { button ->
+            button.isFocusable = true
+            button.isFocusableInTouchMode = true
+            button.isClickable = true
+
+            button.setOnKeyListener { view, keyCode, event ->
+                if (event.action == KeyEvent.ACTION_UP &&
+                    (keyCode == KeyEvent.KEYCODE_ENTER ||
+                        keyCode == KeyEvent.KEYCODE_DPAD_CENTER ||
+                        keyCode == KeyEvent.KEYCODE_NUMPAD_ENTER)
+                ) {
+                    view.performClick()
+                    true
+                } else {
+                    false
+                }
+            }
         }
 
         moviesButton.nextFocusRightId = showsButton.id
@@ -3493,6 +3535,8 @@ class MainActivity : Activity() {
         mySeedButton.nextFocusUpId = alwanButton.id
 
         vpnButton.nextFocusDownId = moviesButton.id
+
+        setContentView(rootContainer)
 
         moviesButton.requestFocus()
     }
@@ -3533,6 +3577,25 @@ class MainActivity : Activity() {
             contentDescription = titleText
             setPadding(dp(12), dp(8), dp(12), dp(8))
             background = createMenuCardBackground(false)
+
+            setOnFocusChangeListener { view, focused ->
+                view.background = createMenuCardBackground(focused)
+                view.scaleX = if (focused) 1.035f else 1f
+                view.scaleY = if (focused) 1.035f else 1f
+            }
+
+            setOnKeyListener { view, keyCode, event ->
+                if (event.action == KeyEvent.ACTION_UP &&
+                    (keyCode == KeyEvent.KEYCODE_ENTER ||
+                        keyCode == KeyEvent.KEYCODE_DPAD_CENTER ||
+                        keyCode == KeyEvent.KEYCODE_NUMPAD_ENTER)
+                ) {
+                    view.performClick()
+                    true
+                } else {
+                    false
+                }
+            }
         }
 
         val icon = TextView(this).apply {
@@ -3540,11 +3603,13 @@ class MainActivity : Activity() {
             textSize = 32f
             gravity = Gravity.CENTER
             includeFontPadding = false
+            isFocusable = false
         }
 
         val labels = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER_VERTICAL
+            isFocusable = false
         }
 
         val title = TextView(this).apply {
@@ -3553,6 +3618,7 @@ class MainActivity : Activity() {
             setTextColor(Color.WHITE)
             typeface = Typeface.create("sans-serif", Typeface.BOLD)
             gravity = Gravity.CENTER_VERTICAL
+            isFocusable = false
         }
 
         val subtitle = TextView(this).apply {
@@ -3562,6 +3628,7 @@ class MainActivity : Activity() {
             typeface = Typeface.DEFAULT_BOLD
             gravity = Gravity.CENTER_VERTICAL
             letterSpacing = 0.06f
+            isFocusable = false
         }
 
         labels.addView(title)
@@ -3582,10 +3649,21 @@ class MainActivity : Activity() {
             }
         )
 
-        card.setOnFocusChangeListener { view, focused ->
-            view.background = createMenuCardBackground(focused)
-            view.scaleX = if (focused) 1.035f else 1f
-            view.scaleY = if (focused) 1.035f else 1f
+        // جعل الضغط على الأيقونة أو النص ينفذ ضغطة البطاقة نفسها
+        icon.setOnClickListener {
+            card.performClick()
+        }
+
+        labels.setOnClickListener {
+            card.performClick()
+        }
+
+        title.setOnClickListener {
+            card.performClick()
+        }
+
+        subtitle.setOnClickListener {
+            card.performClick()
         }
 
         return card
@@ -3837,7 +3915,6 @@ class MainActivity : Activity() {
 
     @Suppress("DEPRECATION")
     override fun onBackPressed() {
-
         if (fullscreenView != null) {
             exitFullscreen()
             return
